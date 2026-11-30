@@ -48,7 +48,7 @@ export default async function CajaPage({ params }: { params: Promise<{ codigo: s
       <div className="flex flex-wrap items-end gap-4 justify-between">
         <div>
           <p className="font-mono text-xs uppercase tracking-widest text-tenue">
-            <Link href="/" className="hover:underline">
+            <Link href="/conteo" className="hover:underline">
               Conteo de cajas
             </Link>{" "}
             / {caja.codigo}

@@ -47,6 +47,8 @@ export interface Instrumental {
   foto_path: string | null;
   descripcion: string | null;
   proceso: string | null;
+  /** Armado paso a paso (0012). */
+  armado: string | null;
   a_confirmar: boolean;
   orden: number;
   etapa: string | null;

@@ -13,11 +13,20 @@ type Vista = "entregados" | "parciales" | "cancelados";
  * Info completa: inicio del pedido, solicitante, fecha de finalizado y fecha de recepción.
  * También: pedidos con entregas parciales y el registro de pedidos cancelados (quién, cuándo y por qué).
  */
-export default async function EntregadosPage({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
-  const { ver } = await searchParams;
+export default async function EntregadosPage({ searchParams }: { searchParams: Promise<{ ver?: string; q?: string }> }) {
+  const { ver, q } = await searchParams;
+  const busca = (q ?? "").trim();
   const vista: Vista = ver === "parciales" || ver === "cancelados" ? ver : "entregados";
   let pedidos: Pedido[];
-  if (vista === "cancelados") pedidos = await cargarPedidos(["cancelado"], { col: "cancelado_en", asc: false });
+  if (busca) {
+    // Buscar en todos los pedidos con entrega (incluye parciales): número, solicitante, quién recibió o fecha (dd/mm/aaaa).
+    const t = normalizar(busca);
+    pedidos = (await cargarPedidos(["en_produccion", "listo", "entregado"], { col: "creado_en", asc: false })).filter((p) =>
+      [p.numero, p.cliente, p.recibido_por, ...(p.entregas ?? []).map((e) => e.recibido_por), fecha(p.fecha_pedido), p.finalizado_en && fecha(p.finalizado_en), p.recibido_en && fecha(p.recibido_en)]
+        .filter(Boolean)
+        .some((v) => normalizar(String(v)).includes(t)),
+    );
+  } else if (vista === "cancelados") pedidos = await cargarPedidos(["cancelado"], { col: "cancelado_en", asc: false });
   else if (vista === "parciales") pedidos = (await cargarPedidos(["en_produccion"], { col: "recepcionado_en" })).filter((p) => p.piezas.some((x) => x.entregada > 0));
   else {
     pedidos = await cargarPedidos(["listo", "entregado"], { col: "finalizado_en", asc: false });
@@ -38,11 +47,24 @@ export default async function EntregadosPage({ searchParams }: { searchParams: P
           </Link>
         ))}
       </nav>
+      <form className="flex flex-wrap gap-2 items-end" role="search">
+        <label className="flex-1 min-w-48">
+          <span className="etiqueta">Buscar pedido</span>
+          <input name="q" defaultValue={busca} className="campo w-full" placeholder="Número (OP-0001), cliente, quién recibió o fecha 21/11/2026" />
+        </label>
+        <button className="btn btn-primario">Buscar</button>
+        {busca && (
+          <Link href="/produccion/entregados" className="btn">
+            Limpiar
+          </Link>
+        )}
+      </form>
+      {busca && <p className="text-sm text-tenue">{pedidos.length} {pedidos.length === 1 ? "pedido encontrado" : "pedidos encontrados"} para «{busca}». Tocá 🧾 Remito para ver las firmas.</p>}
       {pedidos.length === 0 ? (
         <p className="card p-6 text-tenue">
-          {vista === "cancelados" ? "No hay pedidos cancelados." : vista === "parciales" ? "No hay pedidos con entregas parciales." : "Todavía no hay pedidos finalizados."}
+          {busca ? "No encontré pedidos con ese dato." : vista === "cancelados" ? "No hay pedidos cancelados." : vista === "parciales" ? "No hay pedidos con entregas parciales." : "Todavía no hay pedidos finalizados."}
         </p>
-      ) : vista === "cancelados" ? (
+      ) : vista === "cancelados" && !busca ? (
         <div className="card overflow-x-auto">
           <table className="tabla">
             <thead>
@@ -115,7 +137,7 @@ export default async function EntregadosPage({ searchParams }: { searchParams: P
                           ✍ Firmar
                         </Link>
                       )}
-                      {(p.estado === "entregado" || vista === "parciales") && (
+                      {(p.estado === "entregado" || vista === "parciales" || p.piezas.some((x) => x.entregada > 0)) && (
                         <Link href={`/produccion/pedido/${p.id}/remito`} className="btn text-sm">
                           🧾 Remito
                         </Link>
@@ -130,4 +152,8 @@ export default async function EntregadosPage({ searchParams }: { searchParams: P
       )}
     </div>
   );
+}
+
+function normalizar(s: string) {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }

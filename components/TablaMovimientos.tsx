@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { fechaHora } from "@/lib/formato";
 import { CAMPO_LABEL, MOTIVO_LABEL, type Movimiento } from "@/lib/tipos";
 
@@ -26,7 +27,7 @@ export default function TablaMovimientos({ movimientos, sinInstrumental }: { mov
               <td className="text-xs text-tenue">
                 {m.componente_nombre ?? CAMPO_LABEL[m.campo]}
                 {m.caja_nombre && m.instrumental_nombre ? ` · ${m.caja_nombre}` : ""}
-                {m.nota ? ` · ${m.nota}` : ""}
+                {m.nota ? <> · <NotaConPedido nota={m.nota} /></> : ""}
               </td>
               <td className={`text-right font-mono font-semibold ${m.delta > 0 ? "text-disponible" : "text-falta"}`}>
                 {m.delta > 0 ? `+${m.delta}` : `−${Math.abs(m.delta)}`}
@@ -38,5 +39,23 @@ export default function TablaMovimientos({ movimientos, sinInstrumental }: { mov
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Si la nota nombra un pedido (OP-0001), lo convierte en link para ir a sus firmas y remito. */
+function NotaConPedido({ nota }: { nota: string }) {
+  const partes = nota.split(/(OP-\d+)/);
+  return (
+    <>
+      {partes.map((t, i) =>
+        /^OP-\d+$/.test(t) ? (
+          <Link key={i} href={`/produccion/entregados?q=${t}`} className="underline text-acento font-semibold">
+            {t}
+          </Link>
+        ) : (
+          t
+        ),
+      )}
+    </>
   );
 }

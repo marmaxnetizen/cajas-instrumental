@@ -77,6 +77,12 @@ body {
 body {
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation; /* en el celular los toques responden sin la demora del doble toque */
+}
+/* Números de tablas alineados en columna (cantidades, stock) */
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Foco visible y consistente */

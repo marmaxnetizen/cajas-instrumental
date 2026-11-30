@@ -2,22 +2,14 @@ import Link from "next/link";
 import { quienSoy } from "@/lib/sesion-servidor";
 import { leerApariencia } from "@/lib/datos";
 import TemaToggle from "@/components/TemaToggle";
-import NavLinks from "@/components/NavLinks";
+import NavLinks, { BarraInferior } from "@/components/NavLinks";
 import { ProveedorAvisos } from "@/components/Aviso";
 import LogoEmpresa from "@/components/LogoEmpresa";
+import { SECCIONES } from "@/lib/menu";
 
 export const dynamic = "force-dynamic";
 
-const LINKS = [
-  { href: "/", label: "Conteo de cajas" },
-  { href: "/instrumental", label: "Instrumental" },
-  { href: "/produccion", label: "Producción" },
-  { href: "/stock", label: "Stock" },
-  { href: "/admin", label: "Administración" },
-  { href: "/tareas", label: "Tareas" },
-  { href: "/novedades", label: "Novedades" },
-  { href: "/chat", label: "Chat" },
-];
+const LINKS = SECCIONES.map(({ href, label }) => ({ href, label }));
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [nombre, ap] = await Promise.all([quienSoy(), leerApariencia()]);
@@ -45,7 +37,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </div>
           </div>
         </header>
-        <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-5">{children}</main>
+        <main className="flex-1 mx-auto w-full max-w-7xl px-4 pt-5 pb-24 md:pb-5">{children}</main>
+        <BarraInferior />
       </div>
     </ProveedorAvisos>
   );

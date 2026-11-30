@@ -91,7 +91,7 @@ export default async function PedidoProduccionPage({ params }: { params: Promise
                 <th>Tipo</th>
                 <th className="text-right">Pedidas</th>
                 <th className="text-right">Entregadas</th>
-                {p.estado === "en_produccion" && <th className="text-right">Terminadas hoy</th>}
+                {p.estado === "en_produccion" && <th className="text-right">En stock</th>}
               </tr>
             </thead>
             <tbody>
@@ -102,6 +102,9 @@ export default async function PedidoProduccionPage({ params }: { params: Promise
                     <td>
                       <Link href={`/produccion/partes?pieza=${x.inst.id}`} className="font-semibold hover:underline">
                         {x.nombre}
+                      </Link>{" "}
+                      <Link href={`/guia/${x.inst.id}`} className="text-sm underline text-acento whitespace-nowrap">
+                        📐 Planos
                       </Link>
                     </td>
                     <td className="text-sm">{cat.cajas.find((c) => c.id === x.caja_id)?.nombre ?? "—"}</td>
@@ -253,7 +256,9 @@ export default async function PedidoProduccionPage({ params }: { params: Promise
       )}
 
       <p className="text-xs text-tenue">
-        Link de seguimiento del solicitante: <span className="font-mono break-all">/pedir/seguimiento/{p.token}</span>
+        Link de seguimiento del solicitante: <a href={`/pedir/seguimiento/${p.token}`} target="_blank" rel="noopener" className="font-mono break-all underline">
+          /pedir/seguimiento/{p.token}
+        </a>
       </p>
     </div>
   );

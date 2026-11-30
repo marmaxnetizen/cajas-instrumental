@@ -12,10 +12,12 @@ export default async function ProduccionLayout({ children }: { children: React.R
     <div className="space-y-5">
       <div className="no-imprimir flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-tenue">Producción</p>
-          <h1 className="titulo text-4xl">Producción</h1>
+                    <h1 className="titulo text-3xl sm:text-4xl">Pedidos y producción</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 text-sm">
+          <Link href="/cargar" className="btn btn-primario">
+            ➕ Cargar producción
+          </Link>
           <Link href="/pedir" className="btn" target="_blank">
             + Cargar pedido a mano
           </Link>

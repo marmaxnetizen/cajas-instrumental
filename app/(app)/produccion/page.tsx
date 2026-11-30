@@ -80,75 +80,6 @@ export default async function OrdenesPage({ searchParams }: { searchParams: Prom
         )}
       </section>
 
-      {/* Stock de emergencia */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="titulo text-2xl">🛟 Stock de emergencia</h2>
-            <p className="text-sm text-tenue">
-              Cajas completas y terminadas, listas para entregar. Si una entrega deja una caja por debajo del mínimo, la app crea sola una orden de
-              reposición y avisa por Telegram. La orden se cumple cuando las cajas armadas vuelven al mínimo.
-            </p>
-          </div>
-          <BotonAccion accion={revisarEmergenciaAhora} className="btn">
-            Revisar ahora
-          </BotonAccion>
-        </div>
-        <div className="overflow-x-auto card">
-          <table className="tabla">
-            <thead>
-              <tr>
-                <th>Caja</th>
-                <th className="text-right">Armadas</th>
-                <th>Mínimo</th>
-                <th>Estado</th>
-                <th>Órdenes de reposición</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cat.cajas.map((c) => {
-                const abiertas = reposicion.filter((o) => o.caja_id === c.id);
-                const enOrdenes = abiertas.reduce((s, o) => s + o.cantidad, 0);
-                const e = faltanteEmergencia(c.stock_minimo, c.cajas_armadas, enOrdenes);
-                const info = ESTADO_EMERGENCIA_INFO[e.estado];
-                return (
-                  <tr key={c.id}>
-                    <td className="font-semibold">{c.nombre}</td>
-                    <td className="text-right font-mono text-lg">{c.cajas_armadas}</td>
-                    <td>
-                      <FormAccion accion={guardarMinimo.bind(null, c.id)} className="flex items-center gap-2" limpiar={false} textoBoton="Guardar">
-                        <input name="minimo" type="number" min={0} inputMode="numeric" defaultValue={c.stock_minimo} className="campo w-20 font-mono" aria-label={`Mínimo de ${c.nombre}`} />
-                      </FormAccion>
-                    </td>
-                    <td className={`font-semibold ${info.clase}`}>
-                      {info.icono} {c.stock_minimo === 0 ? "Sin mínimo" : e.faltan === 0 ? info.label : `Faltan ${e.faltan}`}
-                    </td>
-                    <td className="text-sm">
-                      {abiertas.length === 0 ? (
-                        <span className="text-tenue">—</span>
-                      ) : (
-                        <ul className="space-y-1">
-                          {abiertas.map((o) => (
-                            <li key={o.id}>
-                              <span className="font-mono font-semibold">{o.numero}</span> · {o.cantidad} {o.cantidad === 1 ? "caja" : "cajas"} · desde {fecha(o.creado_en)}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      {e.faltan > 0 && (
-                        <Link href={`/stock/fabricar?caja=${c.id}&n=${e.faltan}`} className="underline text-acento">
-                          Qué fabricar para {e.faltan} {e.faltan === 1 ? "caja" : "cajas"} →
-                        </Link>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
       {/* Órdenes en producción */}
       <section className="grid gap-4 lg:grid-cols-[18rem_1fr]">
         <div className="space-y-2">
@@ -218,6 +149,9 @@ export default async function OrdenesPage({ searchParams }: { searchParams: Prom
                           <Link href={`/produccion/partes?pieza=${inst.id}`} className="font-semibold hover:underline">
                             {nombreLinea(cat, inst.id, comp)}
                           </Link>{" "}
+                          <Link href={`/guia/${inst.id}`} className="text-sm underline text-acento whitespace-nowrap">
+                            📐 Planos
+                          </Link>{" "}
                           <Compartido cajas={usosDe(cat, inst.id).map((u) => u.caja.codigo)} />
                           <span className="block font-mono text-xs text-tenue">{inst.codigo}</span>
                         </td>
@@ -247,6 +181,75 @@ export default async function OrdenesPage({ searchParams }: { searchParams: Prom
           )}
         </div>
       </section>
+
+      {/* Stock de emergencia */}
+      <details className="card p-4 space-y-3">
+        <summary className="cursor-pointer titulo text-2xl">🛟 Stock de emergencia <span className="text-sm text-tenue font-normal">(tocá para ver)</span></summary>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-sm text-tenue">
+              Cajas completas y terminadas, listas para entregar. Si una entrega deja una caja por debajo del mínimo, la app crea sola una orden de
+              reposición y avisa por Telegram. La orden se cumple cuando las cajas armadas vuelven al mínimo.
+            </p>
+          </div>
+          <BotonAccion accion={revisarEmergenciaAhora} className="btn">
+            Revisar ahora
+          </BotonAccion>
+        </div>
+        <div className="overflow-x-auto card">
+          <table className="tabla">
+            <thead>
+              <tr>
+                <th>Caja</th>
+                <th className="text-right">Armadas</th>
+                <th>Mínimo</th>
+                <th>Estado</th>
+                <th>Órdenes de reposición</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cat.cajas.map((c) => {
+                const abiertas = reposicion.filter((o) => o.caja_id === c.id);
+                const enOrdenes = abiertas.reduce((s, o) => s + o.cantidad, 0);
+                const e = faltanteEmergencia(c.stock_minimo, c.cajas_armadas, enOrdenes);
+                const info = ESTADO_EMERGENCIA_INFO[e.estado];
+                return (
+                  <tr key={c.id}>
+                    <td className="font-semibold">{c.nombre}</td>
+                    <td className="text-right font-mono text-lg">{c.cajas_armadas}</td>
+                    <td>
+                      <FormAccion accion={guardarMinimo.bind(null, c.id)} className="flex items-center gap-2" limpiar={false} textoBoton="Guardar">
+                        <input name="minimo" type="number" min={0} inputMode="numeric" defaultValue={c.stock_minimo} className="campo w-20 font-mono" aria-label={`Mínimo de ${c.nombre}`} />
+                      </FormAccion>
+                    </td>
+                    <td className={`font-semibold ${info.clase}`}>
+                      {info.icono} {c.stock_minimo === 0 ? "Sin mínimo" : e.faltan === 0 ? info.label : `Faltan ${e.faltan}`}
+                    </td>
+                    <td className="text-sm">
+                      {abiertas.length === 0 ? (
+                        <span className="text-tenue">—</span>
+                      ) : (
+                        <ul className="space-y-1">
+                          {abiertas.map((o) => (
+                            <li key={o.id}>
+                              <span className="font-mono font-semibold">{o.numero}</span> · {o.cantidad} {o.cantidad === 1 ? "caja" : "cajas"} · desde {fecha(o.creado_en)}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {e.faltan > 0 && (
+                        <Link href={`/stock/fabricar?caja=${c.id}&n=${e.faltan}`} className="underline text-acento">
+                          Qué fabricar para {e.faltan} {e.faltan === 1 ? "caja" : "cajas"} →
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   );
 }

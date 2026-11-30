@@ -54,8 +54,14 @@ export async function editarInstrumental(id: string, fd: FormData): Promise<Resu
 }
 
 /** Guardado automático de descripción / procesos de trabajo (instrumental o componente). */
-export async function guardarTexto(tabla: "instrumentales" | "componentes", id: string, campo: "descripcion" | "proceso", valor: string): Promise<ResultadoAccion> {
-  if (!["instrumentales", "componentes"].includes(tabla) || !["descripcion", "proceso"].includes(campo)) return { ok: false, error: "Campo no válido" };
+export async function guardarTexto(
+  tabla: "instrumentales" | "componentes",
+  id: string,
+  campo: "descripcion" | "proceso" | "armado",
+  valor: string,
+): Promise<ResultadoAccion> {
+  const valido = tabla === "instrumentales" ? ["descripcion", "proceso", "armado"] : tabla === "componentes" ? ["descripcion", "proceso"] : [];
+  if (!valido.includes(campo)) return { ok: false, error: "Campo no válido" };
   try {
     await quienSoy();
     sinError(await db().from(tabla).update({ [campo]: valor.trim() || null }).eq("id", id));
@@ -90,6 +96,19 @@ export async function borrarInstrumental(id: string): Promise<ResultadoAccion> {
 export async function armarUnidad(id: string): Promise<ResultadoAccion> {
   const r = await armarInstrumental(id);
   return r.ok ? { ok: true, mensaje: `Armado ✓ Ahora hay ${r.valor} armados` } : { ok: false, error: r.error };
+}
+
+/** Arma N unidades de una vez (cada una por la RPC armar_instrumental). Si falta una parte, frena y dice cuántas se armaron. */
+export async function armarVarias(id: string, fd: FormData): Promise<ResultadoAccion> {
+  const n = Number(fd.get("n"));
+  if (!Number.isInteger(n) || n < 1 || n > 500) return { ok: false, error: "Poné cuántas querés armar (de 1 a 500)." };
+  let ultimo = 0;
+  for (let hechas = 0; hechas < n; hechas++) {
+    const r = await armarInstrumental(id);
+    if (!r.ok) return { ok: false, error: hechas > 0 ? `Se armaron ${hechas} de ${n}; la siguiente no se pudo: ${r.error}` : r.error };
+    ultimo = r.valor;
+  }
+  return { ok: true, mensaje: `Armado ✓ ${n}. Ahora hay ${ultimo} armados` };
 }
 
 // ---------------- notas ----------------

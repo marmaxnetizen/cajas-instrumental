@@ -52,7 +52,7 @@ lib/calculos.ts       ★ lógica de negocio y regla de armado (vista previa)
 lib/datos.ts          lecturas      lib/db.ts  cliente service_role (esquema taller)
 lib/pedidos.ts        lecturas de pedidos      lib/notificar.ts  avisos (WhatsApp CallMeBot / Telegram / ntfy)      lib/resumen.ts  resumen 6:40 y recordatorios
 lib/emergencia.ts     stock de emergencia (mínimo de cajas armadas → órdenes de reposición RE-…)      lib/faltantes.ts      información que falta cargar      app/api/claude  API para que Claude cargue datos (scripts/claude-api.mjs)      .github/workflows/avisos.yml  horarios de los avisos
-supabase/migrations/  0001 tablas · 0002 RLS · 0003 RPC · 0004 planos · 0005 novedades y tareas · 0006 chat · 0007 esquema taller · 0008 datos · 0009 pedidos QR · 0010 sets, parciales, invitaciones · 0011 stock de emergencia y procesos       supabase/seed.sql  datos de ejemplo
+supabase/migrations/  0001 tablas · 0002 RLS · 0003 RPC · 0004 planos · 0005 novedades y tareas · 0006 chat · 0007 esquema taller · 0008 datos · 0009 pedidos QR · 0010 sets, parciales, invitaciones · 0011 stock de emergencia y procesos · 0012 guía de producción (armado) · 0013 propuestas de datos       supabase/seed.sql  datos de ejemplo
 scripts/              hash-password, probar-sql (app anterior), probar-taller
 ```
 Más contexto: `README.md` (instalación y funcionamiento) y `DECISIONES.md` (por qué se hizo cada cosa).

@@ -17,7 +17,7 @@ export default function Pestanas({ porRecepcionar, sinFirmar }: { porRecepcionar
           key={t.href}
           href={t.href}
           aria-current={t.activo ? "page" : undefined}
-          className={`card p-3 flex items-start gap-2 min-h-16 ${t.activo ? "border-acento bg-acento text-acento-texto" : "hover:border-acento"}`}
+          className={`card p-2 sm:p-3 flex items-start gap-2 min-h-12 sm:min-h-16 text-sm sm:text-base ${t.activo ? "border-acento bg-acento text-acento-texto" : "hover:border-acento"}`}
         >
           <span className="font-mono font-semibold">{t.n}</span>
           <span className="min-w-0">

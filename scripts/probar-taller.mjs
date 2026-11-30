@@ -43,9 +43,12 @@ await err(leer("supabase/migrations/0008_taller_datos.sql"), "0008 no se puede c
 await db.exec(leer("supabase/migrations/0009_pedidos_qr_y_ordenes.sql")); console.log("ok    0009_pedidos_qr_y_ordenes.sql");
 await db.exec(leer("supabase/migrations/0010_sets_y_entrega_parcial.sql")); console.log("ok    0010_sets_y_entrega_parcial.sql");
 await db.exec(leer("supabase/migrations/0011_stock_emergencia_y_procesos.sql")); console.log("ok    0011_stock_emergencia_y_procesos.sql");
+await db.exec(leer("supabase/migrations/0012_guia_armado.sql")); console.log("ok    0012_guia_armado.sql");
+await db.exec(leer("supabase/migrations/0013_propuestas.sql")); console.log("ok    0013_propuestas.sql");
 
 // ---------- datos iniciales ----------
 ok((await q1(`select count(*)::int n from taller.cajas`)).n === 3, "3 cajas");
+ok((await q1(`select count(*)::int n from information_schema.columns where table_schema = 'taller' and table_name = 'instrumentales' and column_name = 'armado'`)).n === 1, "0012: instrumentales.armado existe");
 ok((await q1(`select count(*)::int n from taller.instrumentales`)).n === 28, "28 instrumentales en el catálogo");
 ok((await q1(`select count(*)::int n from taller.instrumentales where a_confirmar and stock_terminado = 0`)).n === 28, "todos a confirmar y en 0");
 const usos = await filas(`select i.codigo, string_agg(c.codigo, ',' order by c.codigo) cajas from taller.composicion_caja cc
@@ -73,6 +76,7 @@ await err(`select taller.entregar_parcial(gen_random_uuid(), 'x', '[]'::jsonb, '
 await err(`select * from taller.ordenes_reposicion`, "authenticated no lee las órdenes de reposición");
 await err(`select * from taller.procesos`, "authenticated no lee los procesos");
 await err(`select taller.revisar_stock_emergencia('x')`, "authenticated no revisa el stock de emergencia");
+await err(`select * from taller.propuestas`, "authenticated no lee las propuestas");
 await db.exec(`reset role; set role service_role;`);
 
 // ---------- RPC ----------
@@ -292,6 +296,11 @@ const inst = (await q1(`select id from taller.instrumentales limit 1`)).id;
 await db.exec(`insert into taller.procesos (instrumental_id, nombre, maquina, minutos_pieza, minutos_preparacion) values ('${inst}','Torneado','Torno CNC',4.5,30)`);
 ok((await q1(`select count(*)::int n from taller.procesos where instrumental_id='${inst}'`)).n === 1, "se carga un proceso con tiempos");
 await err(`insert into taller.procesos (instrumental_id, nombre, minutos_pieza) values ('${inst}','X',-1)`, "los minutos no pueden ser negativos");
+// ---------- 0013: propuestas ----------
+await db.exec(`insert into taller.propuestas (tabla, registro_id, campo, valor, confianza) values ('instrumentales', '${inst}', 'material', 'AISI 420', 'media')`);
+ok((await q1(`select estado from taller.propuestas limit 1`)).estado === "pendiente", "una propuesta nueva queda pendiente");
+await err(`insert into taller.propuestas (tabla, campo, valor) values ('cajas', 'x', 'y')`, "solo se proponen datos de instrumentales, componentes o avisos");
+await err(`insert into taller.propuestas (tabla, campo, valor) values ('aviso', 'x', '  ')`, "una propuesta no puede venir vacía");
 }
 console.log(fallas ? `\n${fallas} FALLAS` : "\nTODO OK");
 process.exit(fallas ? 1 : 0);

@@ -8,6 +8,7 @@ import { EXTENSIONES_OK, TAMANO_MAX, extension, slug } from "@/lib/formato";
 import { TIPOS_NOTA } from "@/lib/tipos";
 import { ordenesReposicionAbiertas, revisarStockEmergencia } from "@/lib/emergencia";
 import { agregarPreguntaAviso } from "@/lib/preguntas";
+import { campoValido } from "@/lib/propuestas";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export const dynamic = "force-dynamic";
  *        { accion: "proceso", instrumental_id, componente_id?, nombre, maquina?, minutos_pieza?, minutos_preparacion?, tercerizado?, notas? }
  *        { accion: "minimo", caja_id, minimo }   (stock de emergencia: cajas armadas mínimas)
  *        { accion: "pregunta_aviso", texto }      (sale UNA vez, dentro del próximo aviso programado)
+ *        { accion: "propuestas", propuestas: [{ tabla, id, codigo?, campo, valor, fuente?, confianza? }] }  (quedan pendientes en /propuestas)
  */
 const AUTOR = "Claude";
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -166,6 +168,30 @@ export async function POST(req: Request) {
         const r = sinError(await db().from(tabla).update(cambios).eq("id", uuid(b.id, "id")).select("*").single()) as { nombre?: string; codigo_o_medida?: string };
         await novedad(`Datos cargados: ${r.nombre ?? r.codigo_o_medida}`, Object.entries(cambios).map(([k, v]) => `${k}: ${v ?? "—"}`).join(" · "));
         return NextResponse.json({ ok: true });
+      }
+      case "propuestas": {
+        // Sugerencias de datos: NO tocan la ficha. Quedan pendientes hasta que el dueño las aprueba o rechaza en /propuestas.
+        const lista = Array.isArray(b.propuestas) ? (b.propuestas as Record<string, unknown>[]) : [];
+        if (lista.length === 0 || lista.length > 300) throw new Error("propuestas: de 1 a 300");
+        const filas = lista.map((p, n) => {
+          const tabla = String(p.tabla ?? "");
+          const campo = String(p.campo ?? "").trim();
+          const valor = String(p.valor ?? "").trim();
+          if (!valor) throw new Error(`#${n}: falta el valor`);
+          if (tabla !== "aviso" && !campoValido(tabla, campo)) throw new Error(`#${n}: ${tabla}.${campo} no se puede proponer`);
+          return {
+            autor: AUTOR,
+            tabla,
+            registro_id: tabla === "aviso" && !p.id ? null : uuid(p.id, `#${n} id`),
+            codigo: p.codigo ? String(p.codigo).slice(0, 200) : null,
+            campo: campo || "aviso",
+            valor: valor.slice(0, 8000),
+            fuente: p.fuente ? String(p.fuente).slice(0, 500) : null,
+            confianza: ["alta", "media", "baja"].includes(String(p.confianza)) ? String(p.confianza) : null,
+          };
+        });
+        sinError(await db().from("propuestas").insert(filas));
+        return NextResponse.json({ ok: true, cargadas: filas.length });
       }
       case "confirmar_cantidad": {
         const n = Number(b.cant_por_caja);

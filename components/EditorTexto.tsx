@@ -19,7 +19,7 @@ export default function EditorTexto({
 }: {
   tabla: "instrumentales" | "componentes";
   id: string;
-  campo: "descripcion" | "proceso";
+  campo: "descripcion" | "proceso" | "armado";
   valor: string | null;
   titulo: string;
   ayuda?: string;

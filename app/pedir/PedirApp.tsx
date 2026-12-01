@@ -217,7 +217,7 @@ function ElegirCaja({ cajas, onElegir }: { cajas: CajaParaPedir[]; onElegir: (id
               <span className="font-mono text-2xl font-semibold text-acento w-8 shrink-0">{i + 1}</span>
               {c.fotoId ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/pedir/foto/${c.fotoId}`} alt="" className="w-20 h-20 object-cover rounded border border-borde shrink-0" />
+                <img src={`/pedir/foto/${c.fotoId}`} alt="" width={80} height={80} loading="lazy" className="w-20 h-20 object-cover rounded border border-borde shrink-0" />
               ) : null}
               <span className="min-w-0">
                 <span className="block titulo text-2xl">{c.nombre}</span>
@@ -287,7 +287,7 @@ function PiezasDeCaja({
       <div className="flex items-center gap-3">
         {caja.fotoId && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/pedir/foto/${caja.fotoId}`} alt={`Foto de ${caja.nombre}`} className="w-24 h-24 object-cover rounded border border-borde" />
+          <img src={`/pedir/foto/${caja.fotoId}`} alt={`Foto de ${caja.nombre}`} width={96} height={96} className="w-24 h-24 object-cover rounded border border-borde" />
         )}
         <div>
           <p className="font-mono text-xs text-tenue">Caja {numero}</p>

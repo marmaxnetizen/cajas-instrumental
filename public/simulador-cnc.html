@@ -158,7 +158,14 @@ function tipoHerr(desc, maq) {
   desc = desc || '';
   if (maq === 'torno') {
     if (/TRONZ|RANUR/.test(desc)) return { tipo: 'tronzador', ancho: +(desc.match(/ANCHO\s*(\d+(?:\.\d+)?)/) || [])[1] || 3, desc };
-    return { tipo: 'exterior', desc };
+    if (/ROSCA|ROSCAR/.test(desc)) return { tipo: 'rosca', desc };
+    if (/BROCA|MECHA/.test(desc)) return { tipo: 'broca', radio: (+(desc.match(/DIAM\s*(\d+(?:\.\d+)?)/) || [])[1] || 5) / 2, desc };
+    if (/INTERIOR|MANDRIN|BARRA DE/.test(desc)) return { tipo: 'interior', k: 0.05, desc };
+    // Exterior: el inserto ocupa desde el filo secundario hasta la vertical, del lado +Z.
+    // Ángulo del filo secundario = 180 - ángulo de posición - ángulo del inserto (V 35°, D 55°, T 60°, C/W 80°).
+    const eps = /\bV[BCN]M[GT]|35 ?GRADOS/.test(desc) ? 35 : /\bD[CN]M[GT]|55 ?GRADOS/.test(desc) ? 55 : /\bT[CN]M[GT]|60 ?GRADOS/.test(desc) ? 60 : 80;
+    const kr = /\b[CW][CN]M[GT]/.test(desc) ? 95 : 93;
+    return { tipo: 'exterior', k: Math.tan(Math.max(0, 180 - kr - eps) * Math.PI / 180), desc };
   }
   const diam = +(desc.match(/DIAM\s*(\d+(?:\.\d+)?)/) || [])[1] || 10;
   let tipo = 'plana';
@@ -245,7 +252,7 @@ function simularTorno(P) {
     }
     return pts;
   }
-  let g71 = null, g75 = null, pc = 0;
+  let g71 = null, g75 = null, g73 = null, g76 = null, g74 = null, pc = 0;
   while (pc < B.length) {
     const b = B[pc], w = b.w; let sig = pc + 1;
     st.linea = b.i; st.op = b.op;
@@ -299,7 +306,49 @@ function simularTorno(P) {
         }
         linea(z0, 2 * r0, true);
       }
+    } else if (tieneG(w, 73)) {
+      // G73 repetición de perfil: U/W = desplazamiento total (radio), R = cantidad de pasadas.
+      if (w.P === undefined) g73 = { i: w.U ?? 2, k: w.W ?? 0, d: Math.max(1, Math.round(w.R ?? 3)) };
+      else {
+        const A = { z: st.z, x: st.x }, du = w.U ?? 0, dw = w.W ?? 0, F = w.F ?? st.f, g = g73 || { i: 2, k: 0, d: 3 };
+        const pr = perfil(w.P, w.Q);
+        for (let n = 1; n <= g.d; n++) {
+          const f = g.d === 1 ? 0 : (g.d - n) / (g.d - 1), oi = g.i * f + du / 2, ok = g.k * f + dw;
+          linea(pr[0].z + ok, 2 * (pr[0].x / 2 + oi), true);
+          for (const p of pr.slice(1)) linea(p.z + ok, 2 * (p.x / 2 + oi), false, F);
+          linea(A.z, A.x, true);
+        }
+        sig = idxN.get(w.Q) + 1;
+      }
+    } else if (tieneG(w, 76)) {
+      // G76 roscado: X = diámetro de fondo, P = altura del filete (µm), Q = primera pasada (µm).
+      if (w.X === undefined && w.Z === undefined) g76 = { qmin: (w.Q ?? 50) / 1000 };
+      else {
+        const A = { z: st.z, x: st.x }, rF = (w.X ?? st.x) / 2, k = (w.P ?? 600) / 1000, d1 = (w.Q ?? 200) / 1000, ze = w.Z ?? st.z;
+        const rM = rF + k; let n = 1, prof = d1;
+        while (true) {
+          const r = Math.max(rF, rM - prof);
+          linea(A.z, 2 * r, true); linea(ze, 2 * r, false, w.F ?? 1); linea(ze, A.x, true); linea(A.z, A.x, true);
+          if (r <= rF + 1e-9) break;
+          n++; prof = Math.max(prof + (g76?.qmin ?? 0.05), d1 * Math.sqrt(n));
+        }
+      }
+    } else if (tieneG(w, 92) || (st.g92 && (w.X !== undefined || w.U !== undefined) && !w.G.some(g => [0, 1, 2, 3].includes(g)))) {
+      // G92 roscado de una pasada (modal: las líneas siguientes con solo X repiten la pasada).
+      if (tieneG(w, 92)) st.g92 = { A: { z: st.z, x: st.x }, z: w.Z ?? st.z, f: w.F ?? st.f };
+      const g = st.g92, x = w.X ?? st.x + (w.U || 0);
+      linea(g.A.z, x, true); linea(g.z, x, false, g.f); linea(g.z, g.A.x, true); linea(g.A.z, g.A.x, true);
+    } else if (tieneG(w, 74)) {
+      // G74 agujereado con picado sobre el eje: R = retroceso; Z = fondo, Q = picado (µm).
+      if (w.Z === undefined && w.W === undefined) g74 = { e: w.R ?? 0.5 };
+      else {
+        const z0 = st.z, zf = w.Z ?? st.z + (w.W || 0), q = (w.Q ?? 2000) / 1000, e = g74?.e ?? 0.5, F = w.F ?? st.f;
+        let z = z0;
+        while (z > zf + 1e-9) { const zn = Math.max(zf, z - q); linea(zn, st.x, false, F); if (zn > zf + 1e-9) { linea(zn + e, st.x, true); linea(zn, st.x, true); } z = zn; }
+        linea(z0, st.x, true);
+      }
     } else if (w.X !== undefined || w.Z !== undefined || w.U !== undefined || w.W !== undefined) {
+      if (w.G.some(g => [0, 1, 2, 3].includes(g))) st.g92 = null;
       const x = w.X ?? st.x + (w.U || 0), z = w.Z ?? st.z + (w.W || 0);
       if (st.mot <= 1) linea(z, x, st.mot === 0); else arco(z, x, st.mot === 3, w);
     }
@@ -310,20 +359,43 @@ function simularTorno(P) {
 }
 
 function materialTorno() {
-  const R = new Float32Array(T.N), M = new Uint8Array(T.N);
+  const R = new Float32Array(T.N), Ri = new Float32Array(T.N), M = new Uint8Array(T.N);
   for (let c = 0; c < T.N; c++) R[c] = (T.zMin + c * T.res) <= T.caraBruto ? T.barraR : 0;
-  return { R, M, choques: [], tronzado: null };
+  return { R, Ri, M, choques: [], tronzado: null };
 }
+/** Saca material de cada columna (radio exterior R y radio del agujero Ri) según la forma de la herramienta. */
 function aplicarTorno(est, p, herr) {
-  if (!p.herr) return;
-  const h = herr[p.herr] || { tipo: 'exterior' }, r = Math.max(0, p.b / 2);
-  let c0, c1;
-  if (h.tipo === 'tronzador') { c0 = colT(p.a - h.ancho); c1 = colT(p.a); } else { c0 = colT(p.a); c1 = colT(p.a + 12); }
-  let choque = false;
-  for (let c = Math.max(0, c0); c <= Math.min(T.N - 1, c1); c++) {
-    if (est.R[c] > r + 0.02) { if (p.rap) choque = true; est.R[c] = r; est.M[c] = 1; }
+  // Barre el tramo desde el paso anterior en subpasos de 0,02 mm (si no, con insertos de 35° queda un escalón falso).
+  const prev = est.ult && est.ult.herr === p.herr ? est.ult : null;
+  est.ult = p;
+  const n = prev ? Math.max(1, Math.ceil(Math.hypot(p.a - prev.a, (p.b - prev.b) / 2) / 0.02)) : 1;
+  for (let s = 1; s <= n; s++) {
+    const q = prev ? { ...p, a: prev.a + (p.a - prev.a) * s / n, b: prev.b + (p.b - prev.b) * s / n } : p;
+    aplicarTornoPunto(est, q, herr);
   }
-  if (choque) est.choques.push(p);
+}
+function aplicarTornoPunto(est, p, herr) {
+  if (!p.herr) return;
+  const h = herr[p.herr] || { tipo: 'exterior', k: 0 }, r = Math.max(0, p.b / 2);
+  let choque = false;
+  const exterior = (c, lim) => {
+    if (c < 0 || c >= T.N || est.R[c] <= est.Ri[c]) return;
+    if (est.R[c] > lim + 0.02) { if (p.rap) choque = true; est.R[c] = Math.max(0, lim); est.M[c] = 1; }
+  };
+  const interior = (c, lim) => {
+    if (c < 0 || c >= T.N || est.R[c] <= est.Ri[c]) return;
+    if (est.Ri[c] < lim - 0.02) { if (p.rap) choque = true; est.Ri[c] = lim; est.M[c] = 1; }
+  };
+  if (h.tipo === 'tronzador') { for (let c = colT(p.a - h.ancho); c <= colT(p.a); c++) exterior(c, r); }
+  else if (h.tipo === 'rosca') { const rango = (T.barraR + 1 - r) / 1.732; for (let c = colT(p.a - rango); c <= colT(p.a + rango); c++) exterior(c, r + Math.abs(T.zMin + c * T.res - p.a) * 1.732); }
+  else if (h.tipo === 'broca') { if (Math.abs(p.b) < 0.05) for (let c = colT(p.a); c <= colT(p.a + 120); c++) interior(c, h.radio); }
+  else if (h.tipo === 'interior') { for (let c = colT(p.a); c <= colT(p.a + 60); c++) interior(c, Math.max(0, r - (T.zMin + c * T.res - p.a) * h.k)); }
+  else {
+    const k = h.k ?? 0, rango = k > 0.01 ? Math.min(60, (T.barraR + 1 - r) / k) : 14;
+    // Con el radio con signo: al pasar el centro (X negativo) el frenteado limpia toda la cara.
+    for (let c = colT(p.a); c <= colT(p.a + rango); c++) exterior(c, p.b / 2 + (T.zMin + c * T.res - p.a) * k);
+  }
+  if (choque && est.choques.at(-1)?.linea !== p.linea) est.choques.push(p);
   if (h.tipo === 'tronzador' && r <= 0 && est.tronzado === null) est.tronzado = p.a;
 }
 
@@ -376,16 +448,19 @@ function simularFresa(P) {
   function ciclo(x, y) {
     const Fv = st.Fc;
     mover(x, y, st.z, true); mover(x, y, st.Rp, true);
-    if (st.ciclo === 83 && st.Q > 0) {
+    if ((st.ciclo === 83 || st.ciclo === 73) && st.Q > 0) {
       let prof = st.Rp;
       while (prof > st.Zc + 1e-9) {
         const nv = Math.max(st.Zc, prof - st.Q);
-        if (prof < st.Rp) mover(x, y, prof + 0.5, true);
-        mover(x, y, nv, false, Fv); mover(x, y, st.Rp, true); prof = nv;
+        if (st.ciclo === 83 && prof < st.Rp) mover(x, y, prof + 0.5, true);
+        mover(x, y, nv, false, Fv);
+        if (st.ciclo === 83) mover(x, y, st.Rp, true); else if (nv > st.Zc + 1e-9) mover(x, y, nv + 0.2, true);
+        prof = nv;
       }
+      if (st.ciclo === 73) mover(x, y, st.Rp, true);
     } else {
       mover(x, y, st.Zc, false, Fv);
-      if (st.ciclo === 85) mover(x, y, st.Rp, false, Fv); else mover(x, y, st.Rp, true);
+      if (st.ciclo === 85 || st.ciclo === 84) mover(x, y, st.Rp, false, Fv); else mover(x, y, st.Rp, true);
     }
     if (st.ret === 98) mover(x, y, st.zIni, true);
   }
@@ -410,7 +485,7 @@ function simularFresa(P) {
     if (tieneG(w, 40)) { cancela = st.comp !== 0; st.comp = 0; }
     if (tieneG(w, 98)) st.ret = 98;
     if (tieneG(w, 99)) st.ret = 99;
-    const cg = [81, 83, 85].find(g => tieneG(w, g));
+    const cg = [73, 81, 82, 83, 84, 85, 86, 89].find(g => tieneG(w, g));
     if (cg) { if (!st.ciclo) st.zIni = st.z; st.ciclo = cg; }
     if (tieneG(w, 80)) st.ciclo = 0;
     if (st.ciclo) {
@@ -592,10 +667,11 @@ function dibujarTorno(p) {
   const est = S.est, zL = zc - W / 2 / s, zR = zc + W / 2 / s;
   const cw = Math.max(1, T.res * s + 0.6), salto = Math.max(1, Math.floor(1 / (T.res * s)));
   for (let col = Math.max(0, colT(zL)); col <= Math.min(T.N - 1, colT(zR)); col += salto) {
-    const R = est.R[col]; if (R <= 0) continue;
+    const R = est.R[col], Ri = est.Ri[col]; if (R <= Ri) continue;
     const z = T.zMin + col * T.res;
     const desc = est.tronzado !== null && z > est.tronzado + 1e-6 ? 1.5 : 0;
     c.drawImage(est.M[col] ? TIRA_MEC : TIRA_BRU, 0, 0, 1, 128, sx(z + desc) - cw / 2, sy(R), cw * salto, 2 * R * s);
+    if (Ri > 0) { c.fillStyle = css('--sup'); c.fillRect(sx(z + desc) - cw / 2, sy(Ri), cw * salto, 2 * Ri * s); }
   }
   // plato
   const xp = sx(T.plato);
@@ -710,7 +786,7 @@ function medir(ev, cv) {
   let txt = '';
   if (S.maq === 'torno' && cv === c3d && vistaT) {
     const z = vistaT.zc + (mx - vistaT.W / 2) / vistaT.s, col = colT(z);
-    if (col >= 0 && col < T.N) { const R = S.est.R[col]; txt = `Z ${fmt(z)} mm · ${R > 0 ? 'Ø ' + fmt(2 * R) + ' mm' : 'sin material'}`; }
+    if (col >= 0 && col < T.N) { const R = S.est.R[col], Ri = S.est.Ri[col]; txt = `Z ${fmt(z)} mm · ${R > Ri ? 'Ø ' + fmt(2 * R) + ' mm' + (Ri > 0 ? ' · Ø interior ' + fmt(2 * Ri) : '') : 'sin material'}`; }
   } else if (S.maq === 'fresa' && cv === cplan && vistaP) {
     const x = (mx - vistaP.ox) / vistaP.s, y = -(my - vistaP.oy) / vistaP.s;
     const i = Math.floor((x - F.x0) / F.res), j = Math.floor((y - F.y0) / F.res);

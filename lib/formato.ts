@@ -35,3 +35,6 @@ export const EXTENSIONES_OK = ["pdf", "dwg", "dxf", "stp", "step", "stl", ...IMA
 /** Nombre seguro para la ruta en Storage. */
 export const slug = (t: string) =>
   t.replace(/[Ø¥°]/g, "o").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^-+|-+$/g, "");
+
+/** Imagen que sirve como foto de la pieza (los JPG de planos, «Plano IA - …», no cuentan como foto). */
+export const esFoto = (a: { tipo: string; nombre: string }) => IMAGENES.includes(a.tipo) && !/^plano/i.test(a.nombre.trim());

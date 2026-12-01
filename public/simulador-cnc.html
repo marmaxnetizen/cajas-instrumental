@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador CNC</title>
+<style>
+:root{
+  --fondo:#eef0f3; --sup:#ffffff; --sup2:#f5f6f8; --borde:#d3d8df; --texto:#1a1e25; --tenue:#5b6472;
+  --acento:#1f5fd6; --acento-txt:#ffffff; --rapido:#d33a2c; --avance:#1f5fd6; --ok:#2b7a33; --alerta:#b26a00;
+  --mesa:#c9ced6; --linea-act:#fff3c4;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --fondo:#101317; --sup:#191d23; --sup2:#20252d; --borde:#2d343e; --texto:#e6e9ee; --tenue:#9aa3b1;
+    --acento:#6aa2ff; --acento-txt:#0d1117; --rapido:#ff6b5e; --avance:#6aa2ff; --ok:#5cc46a; --alerta:#f0a830;
+    --mesa:#2a3038; --linea-act:#3a3420;
+  }
+}
+:root[data-theme="dark"]{
+  --fondo:#101317; --sup:#191d23; --sup2:#20252d; --borde:#2d343e; --texto:#e6e9ee; --tenue:#9aa3b1;
+  --acento:#6aa2ff; --acento-txt:#0d1117; --rapido:#ff6b5e; --avance:#6aa2ff; --ok:#5cc46a; --alerta:#f0a830;
+  --mesa:#2a3038; --linea-act:#3a3420;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--texto);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{padding:14px 16px 6px;max-width:1400px;margin:0 auto}
+h1{font-size:22px;margin:0 0 2px;letter-spacing:.2px}
+.sub{color:var(--tenue);font-size:13px;margin:0}
+main{max-width:1400px;margin:0 auto;padding:8px 16px 24px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1000px){main{grid-template-columns:minmax(0,1fr) 360px}}
+.card{background:var(--sup);border:1px solid var(--borde);border-radius:10px}
+.pestanas{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+button,.btn,select{font:inherit;color:var(--texto);background:var(--sup2);border:1px solid var(--borde);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
+button:hover,.btn:hover{border-color:var(--acento)}
+button.activo{background:var(--acento);color:var(--acento-txt);border-color:var(--acento)}
+.btn input{display:none}
+#lienzos{position:relative}
+canvas{display:block;width:100%;border-radius:10px 10px 0 0;touch-action:none}
+#c3d{height:420px}
+#cplan{height:200px;border-radius:0;border-top:1px solid var(--borde)}
+.controles{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px;border-top:1px solid var(--borde)}
+.controles input[type=range]{flex:1;min-width:160px;accent-color:var(--acento)}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 14px;padding:10px 12px;border-top:1px solid var(--borde);font-size:13px}
+.info b{display:block;color:var(--tenue);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+.info span{font-variant-numeric:tabular-nums}
+#aviso{display:none;margin:0;padding:10px 12px;border-top:1px solid var(--borde);font-weight:600}
+#aviso.alerta{display:block;color:var(--alerta)}
+#aviso.peligro{display:block;color:var(--rapido)}
+#aviso.ok{display:block;color:var(--ok)}
+#medida{position:absolute;left:10px;top:10px;background:var(--sup);border:1px solid var(--borde);border-radius:8px;padding:4px 8px;font-size:13px;pointer-events:none;display:none;font-variant-numeric:tabular-nums}
+.lateral{display:flex;flex-direction:column;gap:14px;min-width:0}
+.lateral h2{font-size:15px;margin:0;padding:10px 12px;border-bottom:1px solid var(--borde)}
+#listado{margin:0;padding:6px 0;max-height:430px;overflow:auto;font:12.5px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace;list-style:none;counter-reset:l}
+#listado li{padding:0 10px 0 8px;white-space:pre;border-left:3px solid transparent}
+#listado li.com{color:var(--tenue)}
+#listado li.act{background:var(--linea-act);border-left-color:var(--acento)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:5px 12px;border-bottom:1px solid var(--borde);text-align:left;vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--tenue);padding:8px 12px;border-top:1px solid var(--borde)}
+.leyenda i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.nota{font-size:12px;color:var(--tenue);padding:10px 12px;margin:0}
+label.chk{display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <h1>Simulador CNC</h1>
+  <p class="sub" id="subtitulo">Mirá cómo se mecaniza la pieza, paso a paso, antes de llevar el programa a la máquina.</p>
+  <div class="pestanas" role="tablist">
+    <button id="tab-torno" role="tab">🔩 Torno · Perno para raspa</button>
+    <button id="tab-fresa" role="tab">🧱 Fresa · Base de prensa</button>
+    <label class="btn" title="Abrir otro programa .txt / .nc">📂 Abrir otro programa<input type="file" id="archivo" accept=".txt,.nc,.tap,.gcode,.cnc"></label>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <div id="lienzos">
+      <canvas id="c3d" aria-label="Vista de la pieza mecanizándose"></canvas>
+      <canvas id="cplan" aria-label="Vista de planta con medidas"></canvas>
+      <div id="medida"></div>
+    </div>
+    <div class="controles">
+      <button id="b-reiniciar" title="Volver al principio">⏮</button>
+      <button id="b-play" class="activo" style="min-width:110px">▶ Simular</button>
+      <button id="b-final" title="Ir al final">⏭</button>
+      <input type="range" id="progreso" min="0" max="1000" value="0" aria-label="Avance de la simulación">
+      <select id="velocidad" aria-label="Velocidad">
+        <option value="1">×1 tiempo real</option>
+        <option value="5">×5</option>
+        <option value="20" selected>×20</option>
+        <option value="60">×60</option>
+        <option value="200">×200</option>
+      </select>
+      <label class="chk" id="l-seguir"><input type="checkbox" id="seguir"> Zoom a la herramienta</label>
+      <label class="chk"><input type="checkbox" id="recorrido" checked> Recorrido</label>
+    </div>
+    <p id="aviso"></p>
+    <div class="info">
+      <div><b>Operación</b><span id="i-op">—</span></div>
+      <div><b>Herramienta</b><span id="i-herr">—</span></div>
+      <div><b>Posición</b><span id="i-pos">—</span></div>
+      <div><b>Tiempo</b><span id="i-tiempo">—</span></div>
+      <div><b>Choques en rápido</b><span id="i-choques">—</span></div>
+    </div>
+    <div class="leyenda" id="leyenda"></div>
+  </section>
+  <aside class="lateral">
+    <section class="card"><h2>Programa</h2><ol id="listado"></ol></section>
+    <section class="card"><h2>Tiempo estimado por operación</h2><table id="tiempos"></table>
+      <p class="nota">Estimado con los avances y velocidades del programa, rápidos a 8–10 m/min y cambio de herramienta de 4–6 s. Sirve para comparar, no es exacto.</p></section>
+    <section class="card"><p class="nota" id="limites"></p></section>
+  </aside>
+</main>
+<script>
+'use strict';
+const PROGRAMAS = /*__PROGS__*/null;
+
+// ---------- utilidades ----------
+const $ = s => document.querySelector(s);
+const unit = v => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const fmt = (v, d = 2) => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(d);
+
+function limpiar(l) { return l.replace(/\([^)]*\)/g, ' ').replace(/;.*$/, '').trim().toUpperCase(); }
+function palabras(s) {
+  const w = { G: [], M: [] }; const re = /([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g; let m;
+  while ((m = re.exec(s))) { const v = parseFloat(m[2]); if (m[1] === 'G') w.G.push(v); else if (m[1] === 'M') w.M.push(v); else w[m[1]] = v; }
+  return w;
+}
+const tieneG = (w, g) => w.G.some(x => Math.abs(x - g) < 1e-6);
+const claveHerr = n => (n >= 100 ? Math.floor(n / 100) : n);
+
+function analizar(texto) {
+  const lineas = texto.replace(/\r/g, '').split('\n');
+  const bloques = [], herr = {}, dregs = {};
+  let op = '', ultimo = -1;
+  lineas.forEach((l, i) => {
+    const t = l.trim();
+    const mh = t.match(/^\(\s*T(\d+)\s+([^)]*)\)$/i);
+    if (mh) {
+      if (/^-/.test(mh[2].trim())) op = t.slice(1, -1);
+      else { herr[claveHerr(+mh[1])] = mh[2]; for (const d of mh[2].matchAll(/D(\d+)\s+R(\d+(?:\.\d+)?)/g)) dregs[+d[1]] = +d[2]; }
+    }
+    if (/^\(\s*OP\d/i.test(t)) op = t.slice(1, -1);
+    const c = limpiar(t);
+    if (!c || c === '%' || /^O\d+/.test(c)) return;
+    const comentarios = lineas.slice(ultimo + 1, i).map(x => x.trim()).filter(x => /^\(/.test(x)).map(x => x.slice(1, -1));
+    bloques.push({ i, w: palabras(c), op, comentarios });
+    ultimo = i;
+  });
+  return { lineas, bloques, herr, dregs };
+}
+
+function tipoHerr(desc, maq) {
+  desc = desc || '';
+  if (maq === 'torno') {
+    if (/TRONZ|RANUR/.test(desc)) return { tipo: 'tronzador', ancho: +(desc.match(/ANCHO\s*(\d+(?:\.\d+)?)/) || [])[1] || 3, desc };
+    return { tipo: 'exterior', desc };
+  }
+  const diam = +(desc.match(/DIAM\s*(\d+(?:\.\d+)?)/) || [])[1] || 10;
+  let tipo = 'plana';
+  if (/CENTRAR/.test(desc)) tipo = 'punta90'; else if (/BROCA/.test(desc)) tipo = 'broca';
+  return { tipo, radio: diam / 2, desc };
+}
+
+function centroR(p, q, R, ccw) {
+  const dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy) || 1e-9;
+  const h = Math.sqrt(Math.max(0, R * R - d * d / 4)), ux = dx / d, uy = dy / d;
+  const s = (ccw ? 1 : -1) * (R > 0 ? 1 : -1);
+  return [(p[0] + q[0]) / 2 - uy * h * s, (p[1] + q[1]) / 2 + ux * h * s];
+}
+function puntosArco(p, q, c, ccw, completo, paso = 0.1) {
+  const r = Math.hypot(p[0] - c[0], p[1] - c[1]);
+  const a0 = Math.atan2(p[1] - c[1], p[0] - c[0]), a1 = Math.atan2(q[1] - c[1], q[0] - c[0]);
+  let da = a1 - a0;
+  if (completo) da = ccw ? 2 * Math.PI : -2 * Math.PI;
+  else if (ccw) { while (da <= 0) da += 2 * Math.PI; while (da > 2 * Math.PI) da -= 2 * Math.PI; }
+  else { while (da >= 0) da -= 2 * Math.PI; while (da < -2 * Math.PI) da += 2 * Math.PI; }
+  const n = Math.max(2, Math.ceil(Math.abs(da) * r / paso)), pts = [];
+  for (let k = 1; k <= n; k++) { const a = a0 + da * k / n; pts.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); }
+  if (!completo) pts[pts.length - 1] = [q[0], q[1]];
+  return pts;
+}
+
+// ================= TORNO =================
+const T = { zMin: -112, zMax: 10, res: 0.05, barraR: 7, caraBruto: 1, plato: -99, homeX: 60, homeZ: 30, N: 0 };
+const F = { x0: -45, y0: -30, nx: 180, ny: 120, res: 0.5, bx: 42, by: 27, top: 1, bot: -11, espesor: 10, home: 60, ancho: 90, alto: 60 };
+const num = (txt, re, def) => { const m = txt.match(re); return m ? +m[1] : def; };
+/** Toma el bruto del encabezado del programa (BRUTO, SALIDA DEL PLATO, PIEZA FINAL). Si no está, usa valores por defecto. */
+function configurarBruto(maq, txt) {
+  txt = txt.toUpperCase();
+  if (maq === 'torno') {
+    const d = num(txt, /BRUTO[^)\n]*?DIAM\.?\s*(\d+(?:\.\d+)?)/, 14), salida = num(txt, /SALIDA DEL PLATO\s*(\d+(?:\.\d+)?)/, 100);
+    T.barraR = d / 2; T.caraBruto = num(txt, /SOBRESALE\s*(\d+(?:\.\d+)?)\s*MM DE Z0/, 1);
+    T.plato = T.caraBruto - salida; T.zMin = T.plato - 14; T.homeX = Math.max(60, d * 3);
+    T.N = Math.round((T.zMax - T.zMin) / T.res) + 1;
+    return `Bruto: barra Ø${d} que sale ${salida} mm del plato (${T.caraBruto} mm de sobra en la cara).`;
+  }
+  const b = txt.match(/BRUTO[^)\n]*?(\d+(?:\.\d+)?)\s*X\s*(\d+(?:\.\d+)?)\s*X\s*(\d+(?:\.\d+)?)/) || [0, 84, 54, 12];
+  const pf = txt.match(/PIEZA FINAL[^)\n]*?(\d+(?:\.\d+)?)\s*X\s*(\d+(?:\.\d+)?)\s*X\s*(\d+(?:\.\d+)?)/);
+  const bx = +b[1], by = +b[2], bz = +b[3], esp = pf ? +pf[3] : bz;
+  Object.assign(F, { bx: bx / 2, by: by / 2, espesor: esp, top: (bz - esp) / 2, bot: (bz - esp) / 2 - bz, ancho: bx + 6, alto: by + 6 });
+  F.x0 = -F.ancho / 2; F.y0 = -F.alto / 2; F.nx = Math.ceil(F.ancho / F.res); F.ny = Math.ceil(F.alto / F.res);
+  return `Bruto: ${bx} × ${by} × ${bz} centrado en X0 Y0, cara superior en Z+${fmt(F.top, 1)}; pieza final de ${esp} mm de espesor.`;
+}
+const colT = z => Math.round((z - T.zMin) / T.res);
+
+function simularTorno(P) {
+  const pasos = []; let t = 0; const RAP = 8000 / 60;
+  const st = { z: T.homeZ, x: T.homeX, mot: 0, f: 0.2, css: false, vc: 100, rpm: 500, lim: 3000, herr: 0, op: '', linea: 0, msg: null };
+  const B = P.bloques, idxN = new Map();
+  B.forEach((b, k) => { if (b.w.N !== undefined) idxN.set(b.w.N, k); });
+  const push = rap => { pasos.push({ a: st.z, b: st.x, t, linea: st.linea, herr: st.herr, rap, op: st.op, msg: st.msg }); st.msg = null; };
+  const rpmEn = x => st.css ? Math.min(st.lim, 1000 * st.vc / (Math.PI * Math.max(Math.abs(x), 0.5))) : st.rpm;
+  function linea(z, x, rap, f) {
+    const dz = z - st.z, dr = (x - st.x) / 2, L = Math.hypot(dz, dr);
+    if (L < 1e-9) { st.z = z; st.x = x; return; }
+    const v = rap ? RAP : (f ?? st.f) * rpmEn((x + st.x) / 2) / 60;
+    const n = Math.max(1, Math.ceil(L / 0.1)), dt = L / v / n, z0 = st.z, x0 = st.x;
+    for (let k = 1; k <= n; k++) { t += dt; st.z = z0 + dz * k / n; st.x = x0 + (x - x0) * k / n; push(rap); }
+    st.z = z; st.x = x;
+  }
+  function arco(z, x, ccw, w, f) {
+    const p = [st.z, st.x / 2], q = [z, x / 2];
+    const c = w.R !== undefined ? centroR(p, q, w.R, ccw) : [p[0] + (w.K || 0), p[1] + (w.I || 0)];
+    for (const pt of puntosArco(p, q, c, ccw, false)) linea(pt[0], pt[1] * 2, false, f);
+  }
+  function perfil(Pn, Qn) {
+    const pts = []; let z = st.z, x = st.x, mot = st.mot, f = st.f;
+    for (let k = idxN.get(Pn); k <= idxN.get(Qn); k++) {
+      const w = B[k].w;
+      for (const g of w.G) if ([0, 1, 2, 3].includes(g)) mot = g;
+      if (w.F !== undefined) f = w.F;
+      if (w.X === undefined && w.Z === undefined && w.U === undefined && w.W === undefined) continue;
+      const nx = w.X ?? x + (w.U || 0), nz = w.Z ?? z + (w.W || 0);
+      if (mot >= 2) {
+        const p = [z, x / 2], q = [nz, nx / 2];
+        const c = w.R !== undefined ? centroR(p, q, w.R, mot === 3) : [z + (w.K || 0), x / 2 + (w.I || 0)];
+        for (const pt of puntosArco(p, q, c, mot === 3, false)) pts.push({ z: pt[0], x: pt[1] * 2, rap: false, f, linea: B[k].i });
+      } else pts.push({ z: nz, x: nx, rap: mot === 0, f, linea: B[k].i });
+      z = nz; x = nx;
+    }
+    return pts;
+  }
+  let g71 = null, g75 = null, pc = 0;
+  while (pc < B.length) {
+    const b = B[pc], w = b.w; let sig = pc + 1;
+    st.linea = b.i; st.op = b.op;
+    if (w.F !== undefined) st.f = w.F;
+    if (tieneG(w, 50) && w.S !== undefined) st.lim = w.S;
+    else if (tieneG(w, 96)) { st.css = true; if (w.S !== undefined) st.vc = w.S; }
+    else if (tieneG(w, 97)) { st.css = false; if (w.S !== undefined) st.rpm = w.S; }
+    else if (w.S !== undefined) { if (st.css) st.vc = w.S; else st.rpm = w.S; }
+    if (w.T !== undefined) { st.herr = claveHerr(w.T); t += 4; push(true); }
+    for (const g of w.G) if ([0, 1, 2, 3].includes(g)) st.mot = g;
+    if (w.M.includes(0)) { st.msg = 'Parada M00: ' + (b.comentarios.join(' · ') || 'el operario sigue con Ciclo'); push(true); }
+    if (tieneG(w, 28)) {
+      if (w.U !== undefined) linea(st.z, T.homeX, true);
+      if (w.W !== undefined) linea(T.homeZ, st.x, true);
+    } else if (tieneG(w, 71)) {
+      if (w.P === undefined) g71 = { d: w.U ?? 1, e: w.R ?? 0.5 };
+      else {
+        const A = { z: st.z, x: st.x }, du = w.U ?? 0, dw = w.W ?? 0, F = w.F ?? st.f, d = g71?.d ?? 1, e = g71?.e ?? 0.5;
+        const pr = perfil(w.P, w.Q).map(p => ({ z: p.z + dw, r: p.x / 2 + du / 2 }));
+        const rMin = Math.min(...pr.map(p => p.r));
+        for (let L = A.x / 2 - d; L > rMin + 1e-6; L -= d) {
+          linea(A.z, 2 * L, true);
+          let zEnd = pr[0].z;
+          for (let i = 0; i < pr.length; i++) if (pr[i].r >= L - 1e-9) {
+            if (i > 0) { const a = pr[i - 1], c = pr[i]; zEnd = a.z + (c.z - a.z) * ((L - a.r) / ((c.r - a.r) || 1)); }
+            break;
+          }
+          linea(zEnd, 2 * L, false, F);
+          linea(zEnd + e, 2 * (L + e), false, F);
+          linea(A.z, 2 * (L + e), true);
+        }
+        linea(pr[0].z, 2 * pr[0].r, true);
+        for (const p of pr.slice(1)) linea(p.z, 2 * p.r, false, F);
+        linea(A.z, A.x, true);
+        sig = idxN.get(w.Q) + 1;
+      }
+    } else if (tieneG(w, 70)) {
+      const A = { z: st.z, x: st.x };
+      for (const p of perfil(w.P, w.Q)) { st.linea = p.linea; linea(p.z, p.x, p.rap, p.f); }
+      st.linea = b.i; linea(A.z, A.x, true);
+    } else if (tieneG(w, 75)) {
+      if (w.X === undefined && w.Z === undefined) g75 = { e: w.R ?? 0.5 };
+      else {
+        const z0 = st.z, r0 = st.x / 2, rT = (w.X ?? st.x) / 2, di = (w.P ?? 1000) / 1000, e = g75?.e ?? 0.5, F = w.F ?? st.f;
+        let r = r0;
+        while (r > rT + 1e-9) {
+          const rn = Math.max(rT, r - di);
+          linea(z0, 2 * rn, false, F);
+          if (rn > rT + 1e-9) { linea(z0, 2 * (rn + e), true); linea(z0, 2 * rn, true); }
+          r = rn;
+        }
+        linea(z0, 2 * r0, true);
+      }
+    } else if (w.X !== undefined || w.Z !== undefined || w.U !== undefined || w.W !== undefined) {
+      const x = w.X ?? st.x + (w.U || 0), z = w.Z ?? st.z + (w.W || 0);
+      if (st.mot <= 1) linea(z, x, st.mot === 0); else arco(z, x, st.mot === 3, w);
+    }
+    if (w.M.includes(30) || w.M.includes(2)) break;
+    pc = sig;
+  }
+  return pasos;
+}
+
+function materialTorno() {
+  const R = new Float32Array(T.N), M = new Uint8Array(T.N);
+  for (let c = 0; c < T.N; c++) R[c] = (T.zMin + c * T.res) <= T.caraBruto ? T.barraR : 0;
+  return { R, M, choques: [], tronzado: null };
+}
+function aplicarTorno(est, p, herr) {
+  if (!p.herr) return;
+  const h = herr[p.herr] || { tipo: 'exterior' }, r = Math.max(0, p.b / 2);
+  let c0, c1;
+  if (h.tipo === 'tronzador') { c0 = colT(p.a - h.ancho); c1 = colT(p.a); } else { c0 = colT(p.a); c1 = colT(p.a + 12); }
+  let choque = false;
+  for (let c = Math.max(0, c0); c <= Math.min(T.N - 1, c1); c++) {
+    if (est.R[c] > r + 0.02) { if (p.rap) choque = true; est.R[c] = r; est.M[c] = 1; }
+  }
+  if (choque) est.choques.push(p);
+  if (h.tipo === 'tronzador' && r <= 0 && est.tronzado === null) est.tronzado = p.a;
+}
+
+// ================= FRESA =================
+
+function simularFresa(P) {
+  const pasos = []; let t = 0; const RAP = 10000 / 60;
+  const herr = {}; for (const k in P.herr) herr[k] = tipoHerr(P.herr[k], 'fresa');
+  const st = { x: 0, y: 0, z: F.home, mot: 0, f: 100, abs: true, herr: 0, flip: false, comp: 0, rc: 0, ciclo: 0, ret: 98, Rp: 2, Zc: 0, Q: 0, Fc: 60, zIni: F.home, op: '', linea: 0, rap: true, msg: null };
+  let px = 0, py = 0;
+  const B = P.bloques;
+  const push = () => { pasos.push({ a: st.x, b: st.y, c: st.z, f: st.flip, t, linea: st.linea, herr: st.herr, rap: st.rap, op: st.op, msg: st.msg }); st.msg = null; };
+  function mover(x, y, z, rap, Fv) {
+    const L = Math.hypot(x - st.x, y - st.y, z - st.z);
+    if (L < 1e-9) { st.x = x; st.y = y; st.z = z; return; }
+    const v = rap ? RAP : (Fv ?? st.f) / 60, h = herr[st.herr];
+    const paso = Math.max(0.15, Math.min(1, (h?.radio || 1) / 6));
+    const n = Math.max(1, Math.ceil(L / paso)), dt = L / v / n, x0 = st.x, y0 = st.y, z0 = st.z;
+    st.rap = rap;
+    for (let k = 1; k <= n; k++) { t += dt; st.x = x0 + (x - x0) * k / n; st.y = y0 + (y - y0) * k / n; st.z = z0 + (z - z0) * k / n; push(); }
+    st.x = x; st.y = y; st.z = z;
+  }
+  function arcoXY(q, c, ccw, zf, completo) {
+    const pts = puntosArco([st.x, st.y], q, c, ccw, completo, 0.3), z0 = st.z;
+    pts.forEach((pt, k) => mover(pt[0], pt[1], z0 + (zf - z0) * (k + 1) / pts.length, false));
+  }
+  function hacerSeg(p, q, mot, w) {
+    if (mot <= 1) return { tipo: 'l', p, q, rap: mot === 0 };
+    const ccw = mot === 3, completo = Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-6;
+    const c = w.R !== undefined ? centroR(p, q, w.R, ccw) : [p[0] + (w.I || 0), p[1] + (w.J || 0)];
+    return { tipo: 'a', p, q, c, ccw, completo };
+  }
+  function tang(s, fin) {
+    if (s.tipo === 'l') return unit([s.q[0] - s.p[0], s.q[1] - s.p[1]]);
+    const pt = fin ? s.q : s.p, vx = pt[0] - s.c[0], vy = pt[1] - s.c[1];
+    return unit(s.ccw ? [-vy, vx] : [vy, -vx]);
+  }
+  const nrm = (tg, lado) => (lado === 41 ? [-tg[1], tg[0]] : [tg[1], -tg[0]]);
+  const desp = (pt, n, r) => [pt[0] + n[0] * r, pt[1] + n[1] * r];
+  function sigSeg(pc, desde) {
+    let mot = st.mot;
+    for (let k = pc + 1; k < B.length; k++) {
+      const w = B[k].w;
+      for (const g of w.G) if ([0, 1, 2, 3].includes(g)) mot = g;
+      if (tieneG(w, 40)) return null;
+      if (w.X !== undefined || w.Y !== undefined) return mot === 0 ? null : hacerSeg(desde, [w.X ?? desde[0], w.Y ?? desde[1]], mot, w);
+    }
+    return null;
+  }
+  function ciclo(x, y) {
+    const Fv = st.Fc;
+    mover(x, y, st.z, true); mover(x, y, st.Rp, true);
+    if (st.ciclo === 83 && st.Q > 0) {
+      let prof = st.Rp;
+      while (prof > st.Zc + 1e-9) {
+        const nv = Math.max(st.Zc, prof - st.Q);
+        if (prof < st.Rp) mover(x, y, prof + 0.5, true);
+        mover(x, y, nv, false, Fv); mover(x, y, st.Rp, true); prof = nv;
+      }
+    } else {
+      mover(x, y, st.Zc, false, Fv);
+      if (st.ciclo === 85) mover(x, y, st.Rp, false, Fv); else mover(x, y, st.Rp, true);
+    }
+    if (st.ret === 98) mover(x, y, st.zIni, true);
+  }
+  for (let pc = 0; pc < B.length; pc++) {
+    const b = B[pc], w = b.w;
+    st.linea = b.i; st.op = b.op;
+    if (tieneG(w, 90)) st.abs = true;
+    if (tieneG(w, 91)) st.abs = false;
+    if (tieneG(w, 54)) st.flip = false;
+    if (tieneG(w, 55)) st.flip = true;
+    if (w.F !== undefined) st.f = w.F;
+    for (const g of w.G) if ([0, 1, 2, 3].includes(g)) st.mot = g;
+    if (w.T !== undefined) { st.herr = claveHerr(w.T); t += 6; st.rap = true; push(); }
+    if (w.M.includes(0)) { st.msg = 'Parada M00: ' + (b.comentarios.join(' · ') || 'el operario sigue con Ciclo'); st.rap = true; push(); }
+    if (tieneG(w, 28)) { if (w.Z !== undefined) mover(st.x, st.y, F.home, true); continue; }
+    let arranque = false, cancela = false;
+    if (tieneG(w, 41) || tieneG(w, 42)) {
+      st.comp = tieneG(w, 41) ? 41 : 42;
+      st.rc = w.D !== undefined && P.dregs[w.D] !== undefined ? P.dregs[w.D] : (herr[st.herr]?.radio || 0);
+      arranque = true;
+    }
+    if (tieneG(w, 40)) { cancela = st.comp !== 0; st.comp = 0; }
+    if (tieneG(w, 98)) st.ret = 98;
+    if (tieneG(w, 99)) st.ret = 99;
+    const cg = [81, 83, 85].find(g => tieneG(w, g));
+    if (cg) { if (!st.ciclo) st.zIni = st.z; st.ciclo = cg; }
+    if (tieneG(w, 80)) st.ciclo = 0;
+    if (st.ciclo) {
+      if (w.R !== undefined) st.Rp = w.R;
+      if (w.Z !== undefined) st.Zc = w.Z;
+      if (w.Q !== undefined) st.Q = w.Q;
+      if (w.F !== undefined) st.Fc = w.F;
+      if (w.X !== undefined || w.Y !== undefined) { ciclo(w.X ?? st.x, w.Y ?? st.y); px = st.x; py = st.y; }
+      continue;
+    }
+    if (w.X === undefined && w.Y === undefined && w.Z === undefined) continue;
+    const tx = w.X !== undefined ? (st.abs ? w.X : px + w.X) : px;
+    const ty = w.Y !== undefined ? (st.abs ? w.Y : py + w.Y) : py;
+    const tz = w.Z !== undefined ? (st.abs ? w.Z : st.z + w.Z) : st.z;
+    if (w.X === undefined && w.Y === undefined) { mover(st.x, st.y, tz, st.mot === 0); continue; }
+    const seg = hacerSeg([px, py], [tx, ty], st.mot, w);
+    if (cancela) mover(tx, ty, tz, st.mot === 0);
+    else if (st.comp && arranque) {
+      const sg = sigSeg(pc, [tx, ty]), tg = sg ? tang(sg, false) : tang(seg, true);
+      const d = desp([tx, ty], nrm(tg, st.comp), st.rc);
+      mover(d[0], d[1], tz, st.mot === 0);
+    } else if (st.comp) {
+      const n0 = nrm(tang(seg, false), st.comp), s0 = desp(seg.p, n0, st.rc);
+      if (Math.hypot(s0[0] - st.x, s0[1] - st.y) > 1e-3) mover(s0[0], s0[1], st.z, false);
+      if (seg.tipo === 'l') { const d = desp(seg.q, n0, st.rc); mover(d[0], d[1], tz, seg.rap); }
+      else { const q1 = desp(seg.q, nrm(tang(seg, true), st.comp), st.rc); arcoXY(q1, seg.c, seg.ccw, tz, seg.completo); }
+    } else if (seg.tipo === 'l') mover(tx, ty, tz, seg.rap);
+    else arcoXY([tx, ty], seg.c, seg.ccw, tz, seg.completo);
+    px = tx; py = ty;
+    if (w.M.includes(30) || w.M.includes(2)) break;
+  }
+  return pasos;
+}
+
+function materialFresa() {
+  const n = F.nx * F.ny, top = new Float32Array(n), bot = new Float32Array(n);
+  for (let j = 0; j < F.ny; j++) for (let i = 0; i < F.nx; i++) {
+    const x = F.x0 + (i + 0.5) * F.res, y = F.y0 + (j + 0.5) * F.res, k = j * F.nx + i;
+    if (Math.abs(x) <= F.bx && Math.abs(y) <= F.by) { top[k] = F.top; bot[k] = F.bot; } else { top[k] = -99; bot[k] = -99; }
+  }
+  return { top, bot, choques: [] };
+}
+function aplicarFresa(est, p, herr) {
+  const h = herr[p.herr]; if (!h) return;
+  const r = h.radio, yo = p.f ? -p.b : p.b;
+  const i0 = Math.max(0, Math.floor((p.a - r - F.x0) / F.res)), i1 = Math.min(F.nx - 1, Math.floor((p.a + r - F.x0) / F.res));
+  const j0 = Math.max(0, Math.floor((yo - r - F.y0) / F.res)), j1 = Math.min(F.ny - 1, Math.floor((yo + r - F.y0) / F.res));
+  let choque = false;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const x = F.x0 + (i + 0.5) * F.res, y = F.y0 + (j + 0.5) * F.res, d = Math.hypot(x - p.a, y - yo);
+    if (d > r) continue;
+    const k = j * F.nx + i; if (est.top[k] <= est.bot[k]) continue;
+    const zc = h.tipo === 'broca' ? p.c + d * 0.6 : h.tipo === 'punta90' ? p.c + d : p.c;
+    if (!p.f) { if (est.top[k] > zc + 1e-6) { if (p.rap) choque = true; est.top[k] = zc; } }
+    else { const zo = -F.espesor - zc; if (est.bot[k] < zo - 1e-6) { if (p.rap) choque = true; est.bot[k] = zo; } }
+  }
+  if (choque) est.choques.push(p);
+}
+
+// ================= estado y pantalla =================
+let S = null; // simulación actual
+const c3d = $('#c3d'), cplan = $('#cplan'), ctx = c3d.getContext('2d'), ctxp = cplan.getContext('2d');
+
+function cargar(maq, nombre, texto) {
+  const bruto = configurarBruto(maq, texto);
+  const P = analizar(texto);
+  const herr = {}; for (const k in P.herr) herr[k] = tipoHerr(P.herr[k], maq);
+  const pasos = maq === 'torno' ? simularTorno(P) : simularFresa(P);
+  const inicioOp = new Int32Array(pasos.length);
+  for (let k = 1; k < pasos.length; k++) inicioOp[k] = (pasos[k].op === pasos[k - 1].op && pasos[k].herr === pasos[k - 1].herr) ? inicioOp[k - 1] : k;
+  S = { maq, nombre, P, herr, pasos, inicioOp, total: pasos.length ? pasos[pasos.length - 1].t : 0, idx: 0, tSim: 0, jugando: false, aviso: null };
+  reiniciar();
+  $('#tab-torno').classList.toggle('activo', maq === 'torno');
+  $('#tab-fresa').classList.toggle('activo', maq === 'fresa' && nombre === PROGRAMAS?.fresa?.nombre);
+  if (maq === 'torno' && nombre !== PROGRAMAS?.torno?.nombre) $('#tab-torno').classList.remove('activo');
+  $('#subtitulo').textContent = nombre;
+  cplan.style.display = maq === 'fresa' ? 'block' : 'none';
+  $('#l-seguir').style.display = maq === 'torno' ? 'flex' : 'none';
+  $('#leyenda').innerHTML = maq === 'torno'
+    ? '<span><i style="background:#5f666e"></i>Barra en bruto</span><span><i style="background:#d9dee3"></i>Superficie mecanizada</span><span><i style="background:var(--avance)"></i>Avance</span><span><i style="background:var(--rapido)"></i>Rápido</span><span>Pasá el mouse sobre la pieza para medir Ø</span>'
+    : '<span><i style="background:#6d747c"></i>Material en bruto</span><span><i style="background:#cfd6dd"></i>Superficie mecanizada</span><span><i style="background:var(--avance)"></i>Avance</span><span><i style="background:var(--rapido)"></i>Rápido</span><span>Abajo: vista de planta, pasá el mouse para medir</span>';
+  $('#limites').textContent = maq === 'torno'
+    ? bruto + ' La herramienta se toma como punta sin radio (la compensación G41/G42 no se dibuja; en chaflanes y radios la diferencia es menor a 0,4 mm).'
+    : bruto + ' La OP2 (G55) se dibuja con la pieza dada vuelta. La compensación G41/G42 se aplica con los radios D del encabezado.';
+  armarListado(); armarTiempos(); ajustar(); dibujar();
+}
+
+function reiniciar() { S.est = S.maq === 'torno' ? materialTorno() : materialFresa(); S.idx = 0; S.tSim = 0; S.aviso = null; }
+function avanzarHasta(t) {
+  const apl = S.maq === 'torno' ? aplicarTorno : aplicarFresa;
+  while (S.idx < S.pasos.length && S.pasos[S.idx].t <= t) { const p = S.pasos[S.idx++]; apl(S.est, p, S.herr); if (p.msg) S.aviso = p.msg; }
+}
+function irA(t) { if (t < S.tSim) reiniciar(); S.tSim = t; avanzarHasta(t); }
+
+function armarListado() {
+  const ol = $('#listado'); ol.innerHTML = '';
+  S.P.lineas.forEach((l, i) => { const li = document.createElement('li'); li.textContent = l || ' '; if (/^\s*\(/.test(l)) li.className = 'com'; li.dataset.i = i; ol.appendChild(li); });
+  S.lineaAct = -1;
+}
+function armarTiempos() {
+  const filas = [], mapa = new Map(); let prev = 0;
+  for (const p of S.pasos) { const k = p.op || '—'; if (!mapa.has(k)) { mapa.set(k, 0); filas.push(k); } mapa.set(k, mapa.get(k) + (p.t - prev)); prev = p.t; }
+  $('#tiempos').innerHTML = filas.map(k => `<tr><td>${k.replace(/</g, '&lt;')}</td><td class="n">${mmss(mapa.get(k))}</td></tr>`).join('') + `<tr><th>Total</th><th class="n">${mmss(S.total)}</th></tr>`;
+}
+
+// ---------- dibujo ----------
+let dpr = 1;
+function ajustar() {
+  dpr = window.devicePixelRatio || 1;
+  for (const c of [c3d, cplan]) { c.width = Math.round(c.clientWidth * dpr); c.height = Math.round(c.clientHeight * dpr); }
+}
+function tira(c1, c2, c3) {
+  const cv = document.createElement('canvas'); cv.width = 1; cv.height = 128; const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, c3); gr.addColorStop(0.28, c2); gr.addColorStop(0.5, c1); gr.addColorStop(0.75, c3); gr.addColorStop(1, '#3a3f45');
+  g.fillStyle = gr; g.fillRect(0, 0, 1, 128); return cv;
+}
+const TIRA_MEC = tira('#c7cdd3', '#f4f7f9', '#8d959d'), TIRA_BRU = tira('#6a7178', '#8b9299', '#4c5258');
+
+function pasoActual() { return S.pasos[Math.max(0, S.idx - 1)] || { a: 0, b: 0, c: 0, t: 0, linea: 0, herr: 0, op: '' }; }
+
+function dibujar() {
+  if (!S) return;
+  const p = pasoActual();
+  if (S.maq === 'torno') dibujarTorno(p); else { dibujarFresa(p); dibujarPlanta(p); }
+  // panel
+  const h = S.herr[p.herr];
+  $('#i-op').textContent = p.op || '—';
+  $('#i-herr').textContent = p.herr ? `T${String(p.herr).padStart(2, '0')} ${h?.desc ? '· ' + h.desc.split(' - ')[0] : ''}` : '—';
+  $('#i-pos').textContent = S.maq === 'torno' ? `X ${fmt(p.b)} (Ø) · Z ${fmt(p.a)}` : `X ${fmt(p.a)} · Y ${fmt(p.b)} · Z ${fmt(p.c)}${p.f ? ' · G55' : ''}`;
+  $('#i-tiempo').textContent = `${mmss(S.tSim)} / ${mmss(S.total)}`;
+  const ch = S.est.choques;
+  $('#i-choques').textContent = ch.length ? `✕ ${new Set(ch.map(x => x.linea)).size} (líneas ${[...new Set(ch.map(x => x.linea + 1))].slice(0, 4).join(', ')})` : '✓ Ninguno';
+  $('#i-choques').style.color = ch.length ? 'var(--rapido)' : 'var(--ok)';
+  const av = $('#aviso');
+  const fin = S.idx >= S.pasos.length;
+  if (ch.length) { av.className = 'peligro'; av.textContent = '✕ La herramienta entra al material en un movimiento rápido (G00). Revisá las líneas marcadas.'; }
+  else if (fin) { av.className = 'ok'; av.textContent = '✓ Programa terminado sin choques en rápido.' + (S.est.tronzado !== undefined && S.est.tronzado !== null ? ' Pieza tronzada en Z' + fmt(S.est.tronzado) + '.' : ''); }
+  else if (S.aviso) { av.className = 'alerta'; av.textContent = '◐ ' + S.aviso; }
+  else { av.className = ''; av.textContent = ''; }
+  $('#progreso').value = S.total ? Math.round(S.tSim / S.total * 1000) : 0;
+  $('#b-play').textContent = S.jugando ? '⏸ Pausa' : fin ? '↺ De nuevo' : '▶ Simular';
+  if (p.linea !== S.lineaAct) {
+    const ol = $('#listado'); ol.querySelector('.act')?.classList.remove('act');
+    const li = ol.children[p.linea]; if (li) { li.classList.add('act'); const top = li.offsetTop - ol.clientHeight / 2; ol.scrollTop = top; }
+    S.lineaAct = p.linea;
+  }
+}
+
+function recorrido(c, proj, p) {
+  if (!$('#recorrido').checked || S.idx < 2) return;
+  const k0 = S.inicioOp[S.idx - 1], k1 = S.idx - 1, salto = Math.max(1, Math.floor((k1 - k0) / 2500));
+  c.lineWidth = 1.2;
+  let rap = null;
+  for (let k = k0 + salto; k <= k1; k += salto) {
+    const a = S.pasos[k - salto], b = S.pasos[k];
+    if (b.rap !== rap) { if (rap !== null) c.stroke(); rap = b.rap; c.beginPath(); c.strokeStyle = rap ? css('--rapido') : css('--avance'); c.setLineDash(rap ? [4, 3] : []); const q = proj(a); c.moveTo(q[0], q[1]); }
+    const q = proj(b); c.lineTo(q[0], q[1]);
+  }
+  if (rap !== null) c.stroke();
+  c.setLineDash([]);
+}
+
+// ---------- torno ----------
+let vistaT = null;
+function dibujarTorno(p) {
+  const W = c3d.width / dpr, H = c3d.height / dpr; const c = ctx;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = css('--sup'); c.fillRect(0, 0, W, H);
+  const seguir = $('#seguir').checked;
+  let zc, rc, s;
+  if (seguir) { s = W / 28; zc = p.a; rc = Math.max(0, p.b / 4); }
+  else { const largo = T.caraBruto - T.plato + 26; s = Math.min(W / largo, (H - 30) / (4 * T.barraR + 6)); zc = (T.caraBruto + T.plato - 16) / 2 + 2; rc = 0; }
+  const sx = z => W / 2 + (z - zc) * s, sy = r => H / 2 - (r - rc) * s;
+  vistaT = { s, zc, rc, W, H };
+  // eje
+  c.strokeStyle = css('--tenue'); c.setLineDash([10, 4, 2, 4]); c.lineWidth = 1;
+  c.beginPath(); c.moveTo(0, sy(0)); c.lineTo(W, sy(0)); c.stroke(); c.setLineDash([]);
+  // material
+  const est = S.est, zL = zc - W / 2 / s, zR = zc + W / 2 / s;
+  const cw = Math.max(1, T.res * s + 0.6), salto = Math.max(1, Math.floor(1 / (T.res * s)));
+  for (let col = Math.max(0, colT(zL)); col <= Math.min(T.N - 1, colT(zR)); col += salto) {
+    const R = est.R[col]; if (R <= 0) continue;
+    const z = T.zMin + col * T.res;
+    const desc = est.tronzado !== null && z > est.tronzado + 1e-6 ? 1.5 : 0;
+    c.drawImage(est.M[col] ? TIRA_MEC : TIRA_BRU, 0, 0, 1, 128, sx(z + desc) - cw / 2, sy(R), cw * salto, 2 * R * s);
+  }
+  // plato
+  const xp = sx(T.plato);
+  if (xp > 0) {
+    const xb = sx(T.plato - 14);
+    if (xb > 0) { c.fillStyle = '#3b4047'; c.fillRect(0, sy(30), xb, sy(-30) - sy(30)); }
+    c.fillStyle = '#5b626a';
+    for (const sg of [1, -1]) c.fillRect(xb, Math.min(sy(sg * 7), sy(sg * 16)), xp - xb, 9 * s);
+    c.fillStyle = css('--tenue'); c.font = '12px system-ui'; c.fillText('Plato', Math.max(4, xb - 40), sy(-30) + 16);
+  }
+  recorrido(c, q => [sx(q.a), sy(q.b / 2)], p);
+  // herramienta
+  const h = S.herr[p.herr];
+  if (h) {
+    const X = sx(p.a), Y = sy(p.b / 2);
+    if (h.tipo === 'tronzador') {
+      c.fillStyle = '#d9a426'; c.fillRect(X - h.ancho * s, Y - 14 * s, h.ancho * s, 14 * s);
+      c.fillStyle = '#4a5058'; c.fillRect(X - (h.ancho + 2) * s, Y - 30 * s, (h.ancho + 4) * s, 16 * s);
+    } else {
+      c.fillStyle = '#4a5058'; c.beginPath(); c.moveTo(X + 3 * s, Y - 4 * s); c.lineTo(X + 16 * s, Y - 4 * s); c.lineTo(X + 16 * s, Y - 30 * s); c.lineTo(X + 6 * s, Y - 30 * s); c.closePath(); c.fill();
+      c.fillStyle = '#d9a426'; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + 4.5 * s, Y - 1.2 * s); c.lineTo(X + 7 * s, Y - 6.5 * s); c.lineTo(X + 2.2 * s, Y - 5 * s); c.closePath(); c.fill();
+    }
+  }
+  c.fillStyle = css('--tenue'); c.font = '12px system-ui';
+  c.fillText(seguir ? 'Zoom a la herramienta' : 'Vista lateral (corte por el eje)', 10, H - 10);
+}
+
+// ---------- fresa ----------
+const KX = 0.55, KY = 0.42, KZ = 1.0;
+let vistaF = null;
+function alturas(est, flip, i, j) { // j en coordenadas de la máquina (Y')
+  const jo = flip ? F.ny - 1 - j : j, k = jo * F.nx + i, t = est.top[k], b = est.bot[k];
+  if (t <= b) return null;
+  return flip ? { top: -F.espesor - b, base: -F.espesor - t, bruto: b <= F.bot + 1e-6 } : { top: t, base: b, bruto: t >= F.top - 1e-6 };
+}
+function dibujarFresa(p) {
+  const W = c3d.width / dpr, H = c3d.height / dpr, c = ctx;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = css('--sup'); c.fillRect(0, 0, W, H);
+  const s = Math.min(W / (F.ancho + 2 + (F.alto + 2) * KX), (H - 70) / ((F.alto + 2) * KY + F.top - F.bot + 4));
+  const ox = W / 2, oy = H / 2 + 30 - 5 * KZ * s;
+  const proj = (x, y, z) => [ox + (x + y * KX) * s, oy - (z * KZ + y * KY) * s];
+  vistaF = { s, ox, oy };
+  const flip = p.f, est = S.est;
+  // mesa
+  c.fillStyle = css('--mesa'); c.beginPath();
+  const mx = F.ancho / 2 + 3, my = F.alto / 2 + 3; for (const [x, y] of [[-mx, -my], [mx, -my], [mx, my], [-mx, my]]) { const q = proj(x, y, F.bot - 3); c.lineTo(q[0], q[1]); }
+  c.closePath(); c.fill();
+  const cw = F.res * s, dx = F.res * KX * s, dy = F.res * KY * s;
+  for (let j = F.ny - 1; j >= 0; j--) {
+    const y = F.y0 + j * F.res;
+    for (let i = 0; i < F.nx; i++) {
+      const a = alturas(est, flip, i, j); if (!a) continue;
+      const x = F.x0 + i * F.res, P0 = proj(x, y, a.top);
+      const izq = i > 0 ? alturas(est, flip, i - 1, j) : null, der = i < F.nx - 1 ? alturas(est, flip, i + 1, j) : null;
+      const adel = j > 0 ? alturas(est, flip, i, j - 1) : null, atras = j < F.ny - 1 ? alturas(est, flip, i, j + 1) : null;
+      const gx = (izq ? izq.top : a.top) - (der ? der.top : a.top), gy = (atras ? atras.top : a.top) - (adel ? adel.top : a.top);
+      const luz = Math.max(0.45, Math.min(1.08, 0.86 + gx * 0.12 + gy * 0.1));
+      const base = a.bruto ? [108, 116, 124] : [206, 213, 220];
+      c.fillStyle = `rgb(${base[0] * luz | 0},${base[1] * luz | 0},${base[2] * luz | 0})`;
+      c.fillRect(P0[0], P0[1] - dy, cw + dx + 0.6, dy + 0.8);
+      const bajoA = Math.max(a.base, adel ? adel.top : a.base);
+      if (a.top > bajoA + 1e-6) { c.fillStyle = a.bruto && !adel ? '#5a6168' : '#8f979f'; c.fillRect(P0[0], P0[1], cw + 0.6, (a.top - bajoA) * KZ * s); }
+      const bajoD = Math.max(a.base, der ? der.top : a.base);
+      if (a.top > bajoD + 1e-6) { c.fillStyle = '#737b83'; c.fillRect(P0[0] + cw, P0[1] - dy, dx + 0.6, (a.top - bajoD) * KZ * s + dy); }
+    }
+  }
+  recorrido(c, q => proj(q.a, q.b, q.c), p);
+  // herramienta
+  const h = S.herr[p.herr];
+  if (h && p.c < 45) {
+    const r = h.radio, q = proj(p.a, p.b, p.c), alto = Math.min(28, 45 - p.c);
+    c.fillStyle = h.tipo === 'plana' && r > 10 ? 'rgba(90,98,108,.88)' : 'rgba(217,164,38,.9)';
+    const top = proj(p.a, p.b, p.c + alto);
+    c.fillRect(q[0] - r * s, top[1], 2 * r * s, q[1] - top[1]);
+    c.beginPath(); c.ellipse(q[0], q[1], r * s, r * s * KY, 0, 0, Math.PI * 2); c.fill();
+    if (h.tipo !== 'plana') { c.beginPath(); c.moveTo(q[0] - r * s, q[1]); c.lineTo(q[0] + r * s, q[1]); c.lineTo(q[0], q[1] + r * s * (h.tipo === 'broca' ? 0.6 : 1) * KZ); c.closePath(); c.fill(); }
+    c.fillStyle = '#4a5058'; const sp = proj(p.a, p.b, p.c + alto + 10); c.fillRect(q[0] - Math.max(r, 8) * s * 0.9, sp[1], Math.max(r, 8) * s * 1.8, top[1] - sp[1]);
+  }
+  c.fillStyle = css('--tenue'); c.font = '12px system-ui';
+  c.fillText(flip ? 'OP2 · pieza dada vuelta (G55)' : 'OP1 · cara superior (G54)', 10, H - 10);
+}
+let vistaP = null;
+function dibujarPlanta(p) {
+  const W = cplan.width / dpr, H = cplan.height / dpr, c = ctxp;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = css('--sup2'); c.fillRect(0, 0, W, H);
+  const s = Math.min((W - 20) / F.ancho, (H - 24) / F.alto), ox = W / 2, oy = H / 2;
+  vistaP = { s, ox, oy, flip: p.f };
+  const img = c.createImageData(Math.max(1, Math.ceil(F.ancho * s * dpr)), Math.max(1, Math.ceil(F.alto * s * dpr)));
+  const iw = img.width, ih = img.height;
+  for (let py = 0; py < ih; py++) {
+    const j = F.ny - 1 - Math.min(F.ny - 1, Math.floor(py / ih * F.ny));
+    for (let px = 0; px < iw; px++) {
+      const i = Math.min(F.nx - 1, Math.floor(px / iw * F.nx)), a = alturas(S.est, p.f, i, j), o = (py * iw + px) * 4;
+      if (!a) { img.data[o + 3] = 0; continue; }
+      const v = Math.max(0, Math.min(1, (a.top - F.bot) / ((F.top - F.bot) || 1)));
+      img.data[o] = a.bruto ? 110 : 60 + 170 * v; img.data[o + 1] = a.bruto ? 118 : 90 + 140 * v; img.data[o + 2] = a.bruto ? 126 : 140 + 100 * v; img.data[o + 3] = 255;
+    }
+  }
+  const tmp = document.createElement('canvas'); tmp.width = iw; tmp.height = ih; tmp.getContext('2d').putImageData(img, 0, 0);
+  c.drawImage(tmp, ox - F.ancho / 2 * s, oy - F.alto / 2 * s, F.ancho * s, F.alto * s);
+  c.strokeStyle = css('--tenue'); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(ox - (F.ancho / 2 + 1) * s, oy); c.lineTo(ox + (F.ancho / 2 + 1) * s, oy); c.moveTo(ox, oy - (F.alto / 2 + 1) * s); c.lineTo(ox, oy + (F.alto / 2 + 1) * s); c.stroke(); c.setLineDash([]);
+  const h = S.herr[p.herr];
+  if (h) { c.strokeStyle = '#d9a426'; c.lineWidth = 2; c.beginPath(); c.arc(ox + p.a * s, oy - p.b * s, h.radio * s, 0, Math.PI * 2); c.stroke(); c.lineWidth = 1; }
+  c.fillStyle = css('--tenue'); c.font = '12px system-ui'; c.fillText('Vista de planta (más claro = más alto)', 8, 14);
+}
+
+// ---------- medir con el mouse ----------
+function medir(ev, cv) {
+  const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top, m = $('#medida');
+  let txt = '';
+  if (S.maq === 'torno' && cv === c3d && vistaT) {
+    const z = vistaT.zc + (mx - vistaT.W / 2) / vistaT.s, col = colT(z);
+    if (col >= 0 && col < T.N) { const R = S.est.R[col]; txt = `Z ${fmt(z)} mm · ${R > 0 ? 'Ø ' + fmt(2 * R) + ' mm' : 'sin material'}`; }
+  } else if (S.maq === 'fresa' && cv === cplan && vistaP) {
+    const x = (mx - vistaP.ox) / vistaP.s, y = -(my - vistaP.oy) / vistaP.s;
+    const i = Math.floor((x - F.x0) / F.res), j = Math.floor((y - F.y0) / F.res);
+    if (i >= 0 && i < F.nx && j >= 0 && j < F.ny) { const a = alturas(S.est, vistaP.flip, i, j); txt = `X ${fmt(x, 1)} · Y ${fmt(y, 1)} · ${a ? 'Z sup ' + fmt(a.top) + ' · espesor ' + fmt(a.top - a.base) + ' mm' : 'agujero / sin material'}`; }
+  }
+  if (!txt) { m.style.display = 'none'; return; }
+  m.textContent = txt; m.style.display = 'block';
+  m.style.top = (cv === cplan ? c3d.clientHeight + 8 : 10) + 'px';
+}
+c3d.addEventListener('mousemove', e => medir(e, c3d));
+cplan.addEventListener('mousemove', e => medir(e, cplan));
+for (const cv of [c3d, cplan]) cv.addEventListener('mouseleave', () => { $('#medida').style.display = 'none'; });
+
+// Ojo: «CONTORNO» contiene «TORNO»; primero se miran las señales de fresa.
+const esTorno = txt => {
+  const t = txt.toUpperCase();
+  if (/\bFRESA\b|CENTRO DE MECANIZADO|\bG43\b|\bG17\b/.test(t)) return false;
+  return /\bG7[0-6]\b|\bTORNO\b|G28\s*U/.test(t);
+};
+
+// ---------- controles ----------
+let ultimo = 0, ultimoDibujo = 0;
+function bucle(ts) {
+  const dt = Math.min(0.1, (ts - ultimo) / 1000); ultimo = ts;
+  if (S && S.jugando) {
+    S.tSim = Math.min(S.total, S.tSim + dt * +$('#velocidad').value);
+    avanzarHasta(S.tSim);
+    if (S.idx >= S.pasos.length) S.jugando = false;
+    if (ts - ultimoDibujo > (S.maq === 'fresa' ? 70 : 30)) { dibujar(); ultimoDibujo = ts; }
+  }
+  requestAnimationFrame(bucle);
+}
+$('#b-play').onclick = () => { if (!S) return; if (S.idx >= S.pasos.length) reiniciar(); S.jugando = !S.jugando; dibujar(); };
+$('#b-reiniciar').onclick = () => { reiniciar(); S.jugando = false; dibujar(); };
+$('#b-final').onclick = () => { S.jugando = false; irA(S.total + 1); S.tSim = S.total; dibujar(); };
+$('#progreso').oninput = e => { S.jugando = false; irA(+e.target.value / 1000 * S.total); dibujar(); };
+$('#seguir').onchange = dibujar; $('#recorrido').onchange = dibujar;
+$('#tab-torno').onclick = () => cargar('torno', PROGRAMAS.torno.nombre, PROGRAMAS.torno.texto);
+$('#tab-fresa').onclick = () => cargar('fresa', PROGRAMAS.fresa.nombre, PROGRAMAS.fresa.texto);
+$('#archivo').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const txt = await f.text();
+  cargar(esTorno(txt) ? 'torno' : 'fresa', f.name, txt); e.target.value = '';
+};
+window.addEventListener('resize', () => { ajustar(); dibujar(); });
+const qs = new URLSearchParams(location.search);
+if (qs.get('archivo')) {
+  $('.pestanas').style.display = 'none';
+  const volver = document.createElement('a');
+  volver.href = qs.get('volver') || '/'; volver.textContent = '← Volver a la guía'; volver.className = 'btn';
+  volver.style.cssText = 'display:inline-flex;align-items:center;margin-top:10px;text-decoration:none';
+  document.querySelector('header').appendChild(volver);
+  $('#subtitulo').textContent = 'Cargando el programa…';
+  fetch('/archivos/' + encodeURIComponent(qs.get('archivo')))
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(txt => cargar(esTorno(txt) ? 'torno' : 'fresa', qs.get('nombre') || 'Programa', txt))
+    .catch(e => { $('#subtitulo').textContent = 'No se pudo abrir el programa (' + e.message + '). Volvé a intentar desde la guía.'; });
+} else if (PROGRAMAS) cargar('torno', PROGRAMAS.torno.nombre, PROGRAMAS.torno.texto);
+requestAnimationFrame(bucle);
+window.__S = () => S;
+</script>
+</body>
+</html>

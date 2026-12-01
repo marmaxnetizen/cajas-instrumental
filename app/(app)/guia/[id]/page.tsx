@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { db, sinError } from "@/lib/db";
 import { archivosDe, cargarCatalogo, usosDe } from "@/lib/datos";
 import { TIPO_LABEL } from "@/lib/calculos";
-import { iconoArchivo, IMAGENES } from "@/lib/formato";
+import { iconoArchivo, IMAGENES, PROGRAMAS_CNC } from "@/lib/formato";
 import type { Archivo, Nota, Proceso } from "@/lib/tipos";
 import FotoInstrumental from "@/components/FotoInstrumental";
 import TextoFormato from "@/components/TextoFormato";
@@ -92,7 +92,7 @@ export default async function GuiaInstrumental({ params }: { params: Promise<{ i
       {/* Planos y archivos del instrumental */}
       <section className="card p-4 space-y-3">
         <h2 className="titulo text-2xl">Planos y archivos</h2>
-        <ListaArchivos archivos={vigentes} vacio="No hay planos cargados para el instrumental completo." />
+        <ListaArchivos archivos={vigentes} volver={`/guia/${inst.id}`} vacio="No hay planos cargados para el instrumental completo." />
       </section>
 
       {/* Partes o medidas */}
@@ -142,7 +142,7 @@ export default async function GuiaInstrumental({ params }: { params: Promise<{ i
                     )}
                     {procs.length > 0 && <Procesos procesos={procs} />}
                     {notasComp.length > 0 && <Notas notas={notasComp} />}
-                    <ListaArchivos archivos={arch.filter((a) => a.id !== fotoComp)} vacio="Sin plano cargado." />
+                    <ListaArchivos archivos={arch.filter((a) => a.id !== fotoComp)} volver={`/guia/${inst.id}#parte-${c.id}`} vacio="Sin plano cargado." />
                   </li>
                 );
               })}
@@ -191,7 +191,7 @@ function Datos({ filas }: { filas: [string, string | null][] }) {
   );
 }
 
-function ListaArchivos({ archivos, vacio }: { archivos: Archivo[]; vacio: string }) {
+function ListaArchivos({ archivos, vacio, volver }: { archivos: Archivo[]; vacio: string; volver: string }) {
   if (archivos.length === 0) return <p className="text-sm text-tenue">{vacio}</p>;
   const imagenes = archivos.filter((a) => IMAGENES.includes(a.tipo));
   const otros = archivos.filter((a) => !IMAGENES.includes(a.tipo));
@@ -206,6 +206,14 @@ function ListaArchivos({ archivos, vacio }: { archivos: Archivo[]; vacio: string
                 <a href={`/archivos/${a.id}`} target="_blank" rel="noopener" className="btn">
                   <span aria-hidden="true">{icono}</span> {a.nombre.replace(/\.[^.]+$/, "")}
                 </a>
+                {PROGRAMAS_CNC.includes(a.tipo) && (
+                  <a
+                    href={`/simulador-cnc.html?archivo=${a.id}&nombre=${encodeURIComponent(a.nombre.replace(/\.[^.]+$/, ""))}&volver=${encodeURIComponent(volver)}`}
+                    className="btn btn-primario ml-2"
+                  >
+                    ▶ Simular
+                  </a>
+                )}
               </li>
             );
           })}

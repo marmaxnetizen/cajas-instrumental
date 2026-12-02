@@ -4,7 +4,7 @@ import { db, sinError } from "@/lib/db";
 import { archivosDe, cargarCatalogo, usosDe } from "@/lib/datos";
 import { listarMovimientos } from "@/lib/historial";
 import { completosConComponentes, estadoEnCaja, filasComponentes, nombreComponente, stockCompleto, TIPO_LABEL } from "@/lib/calculos";
-import { fecha, fechaHora, IMAGENES } from "@/lib/formato";
+import { esFoto, fecha, fechaHora, IMAGENES } from "@/lib/formato";
 import FotoInstrumental from "@/components/FotoInstrumental";
 import { RESULTADO_LABEL, TIPOS_NOTA, type Inspeccion, type Nota } from "@/lib/tipos";
 import { Cifra, Compartido, EstadoChip, Etiqueta } from "@/components/Estado";
@@ -63,7 +63,7 @@ export default async function FichaInstrumental({ params }: { params: Promise<{ 
           <FotoInstrumental
             codigo={inst.codigo}
             nombre={inst.nombre}
-            archivoId={archivos.find((a) => a.vigente && IMAGENES.includes(a.tipo))?.id}
+            archivoId={archivos.find((a) => a.vigente && esFoto(a))?.id}
             tam="w-28 h-28 sm:w-36 sm:h-36"
           />
           <div className="min-w-0">

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { db, sinError } from "@/lib/db";
 import { archivosDe, cargarCatalogo, usosDe } from "@/lib/datos";
 import { TIPO_LABEL } from "@/lib/calculos";
-import { iconoArchivo, IMAGENES, PROGRAMAS_CNC } from "@/lib/formato";
+import { esFoto, iconoArchivo, IMAGENES, PROGRAMAS_CNC } from "@/lib/formato";
 import type { Archivo, Nota, Proceso } from "@/lib/tipos";
 import FotoInstrumental from "@/components/FotoInstrumental";
 import TextoFormato from "@/components/TextoFormato";
@@ -30,7 +30,7 @@ export default async function GuiaInstrumental({ params }: { params: Promise<{ i
     db().from("procesos").select("*").eq("instrumental_id", id).order("orden").then((r) => sinError(r) as Proceso[]),
   ]);
   const vigentes = archivos.filter((a) => a.vigente);
-  const foto = vigentes.find((a) => IMAGENES.includes(a.tipo))?.id;
+  const foto = vigentes.find((a) => esFoto(a))?.id;
   const palabra = inst.tipo === "medidas" ? "Medidas" : "Partes";
 
   return (
@@ -107,7 +107,7 @@ export default async function GuiaInstrumental({ params }: { params: Promise<{ i
             <ol className="grid gap-4 lg:grid-cols-2">
               {comps.map((c, n) => {
                 const arch = archivosComp.filter((a) => a.entidad_id === c.id && a.vigente);
-                const fotoComp = arch.find((a) => IMAGENES.includes(a.tipo))?.id;
+                const fotoComp = arch.find((a) => esFoto(a))?.id;
                 const procs = procesos.filter((p) => p.componente_id === c.id);
                 const notasComp = notas.filter((x) => x.componente_id === c.id);
                 return (

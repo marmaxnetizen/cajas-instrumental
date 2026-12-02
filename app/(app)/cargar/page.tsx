@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { archivosDe, cargarCatalogo, usosDe } from "@/lib/datos";
 import { completosConComponentes, piezasTerminadas, TIPO_LABEL } from "@/lib/calculos";
-import { IMAGENES } from "@/lib/formato";
+import { esFoto } from "@/lib/formato";
 import ControlStock from "@/components/ControlStock";
 import FormAccion from "@/components/FormAccion";
 import FotoInstrumental from "@/components/FotoInstrumental";
@@ -30,7 +30,7 @@ export default async function CargarProduccionPage({ searchParams }: { searchPar
     "instrumental",
     lista.map((i) => i.id),
   );
-  const fotoDe = (id: string) => fotos.find((a) => a.entidad_id === id && a.vigente && IMAGENES.includes(a.tipo))?.id;
+  const fotoDe = (id: string) => fotos.find((a) => a.entidad_id === id && a.vigente && esFoto(a))?.id;
 
   return (
     <div className="space-y-4">

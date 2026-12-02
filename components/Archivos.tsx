@@ -148,7 +148,7 @@ function SubirArchivos({ entidad, entidadId }: { entidad: EntidadArchivo; entida
     <div className="flex flex-wrap items-center gap-2 pt-1">
       <label className="btn min-h-9 px-3 text-sm cursor-pointer">
         ⇪ Subir archivos
-        <input ref={input} type="file" multiple className="sr-only" accept=".pdf,.dwg,.dxf,.stp,.step,image/*,.txt,.nc,.gcode,.ngc,.tap,.cnc" onChange={(e) => subir(e.currentTarget.files)} disabled={!!estado} />
+        <input ref={input} type="file" multiple className="sr-only" accept=".pdf,.dwg,.dxf,.stp,.step,.stl,image/*,.txt,.nc,.gcode,.ngc,.tap,.cnc" onChange={(e) => subir(e.currentTarget.files)} disabled={!!estado} />
       </label>
       <span className="text-xs text-tenue" aria-live="polite">
         {estado ?? "PDF, DWG, STP/STEP o imágenes · hasta 50 MB"}

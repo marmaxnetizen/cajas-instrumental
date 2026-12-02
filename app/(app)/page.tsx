@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { archivosDe, cargarCatalogo, composicionDe } from "@/lib/datos";
 import { TIPO_LABEL } from "@/lib/calculos";
-import { IMAGENES } from "@/lib/formato";
+import { esFoto } from "@/lib/formato";
 import FotoInstrumental from "@/components/FotoInstrumental";
 import { Etiqueta } from "@/components/Estado";
 
@@ -20,7 +20,7 @@ export default async function GuiaPage({ searchParams }: { searchParams: Promise
     "instrumental",
     cat.instrumentales.map((i) => i.id),
   );
-  const fotoDe = (id: string) => fotos.find((a) => a.entidad_id === id && a.vigente && IMAGENES.includes(a.tipo))?.id;
+  const fotoDe = (id: string) => fotos.find((a) => a.entidad_id === id && a.vigente && esFoto(a))?.id;
 
   return (
     <div className="space-y-6">

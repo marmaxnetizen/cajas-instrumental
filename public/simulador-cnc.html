@@ -145,6 +145,9 @@ function analizar(texto) {
       else { herr[claveHerr(+mh[1])] = mh[2]; for (const d of mh[2].matchAll(/D(\d+)\s+R(\d+(?:\.\d+)?)/g)) dregs[+d[1]] = +d[2]; }
     }
     if (/^\(\s*OP\d/i.test(t)) op = t.slice(1, -1);
+    // formato del taller: (INICIO - OP1 - …) … (FIN - OP1 - …)
+    const mi = t.match(/^\(\s*INICIO\s*-\s*(.*)\)$/i);
+    if (mi) op = mi[1];
     const c = limpiar(t);
     if (!c || c === '%' || /^O\d+/.test(c)) return;
     const comentarios = lineas.slice(ultimo + 1, i).map(x => x.trim()).filter(x => /^\(/.test(x)).map(x => x.slice(1, -1));
@@ -687,7 +690,10 @@ function dibujarTorno(p) {
   const h = S.herr[p.herr];
   if (h) {
     const X = sx(p.a), Y = sy(p.b / 2);
-    if (h.tipo === 'tronzador') {
+    if (h.tipo === 'rosca') {
+      c.fillStyle = '#4a5058'; c.fillRect(X - 3 * s, Y - 30 * s, 6 * s, 26 * s);
+      c.fillStyle = '#d9a426'; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + 2.3 * s, Y - 4 * s); c.lineTo(X - 2.3 * s, Y - 4 * s); c.closePath(); c.fill();
+    } else if (h.tipo === 'tronzador') {
       c.fillStyle = '#d9a426'; c.fillRect(X - h.ancho * s, Y - 14 * s, h.ancho * s, 14 * s);
       c.fillStyle = '#4a5058'; c.fillRect(X - (h.ancho + 2) * s, Y - 30 * s, (h.ancho + 4) * s, 16 * s);
     } else {

@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cajaPorCodigo, cargarCatalogo, composicionDe, resumenDe, usosDe } from "@/lib/datos";
+import { archivosDe, cajaPorCodigo, cargarCatalogo, composicionDe, resumenDe, usosDe } from "@/lib/datos";
+import { esFoto } from "@/lib/formato";
+import Archivos from "@/components/Archivos";
+import FotoInstrumental from "@/components/FotoInstrumental";
 import { filasComponentes, nombreComponente, TIPO_LABEL } from "@/lib/calculos";
 import { Cifra, EstadoChip, MedidorCaja } from "@/components/Estado";
 import FormAccion from "@/components/FormAccion";
@@ -12,7 +15,7 @@ export default async function CajaPage({ params }: { params: Promise<{ codigo: s
   const { codigo } = await params;
   const caja = await cajaPorCodigo(decodeURIComponent(codigo));
   if (!caja) notFound();
-  const cat = await cargarCatalogo();
+  const [cat, archivos] = await Promise.all([cargarCatalogo(), archivosDe("caja", [caja.id])]);
   const r = resumenDe(cat, caja);
   const enCaja = new Set(composicionDe(cat, caja.id).map((c) => c.inst.id));
   const disponibles = cat.instrumentales.filter((i) => !enCaja.has(i.id));
@@ -46,15 +49,23 @@ export default async function CajaPage({ params }: { params: Promise<{ codigo: s
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end gap-4 justify-between">
-        <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-tenue">
-            <Link href="/conteo" className="hover:underline">
-              Conteo de cajas
-            </Link>{" "}
-            / {caja.codigo}
-          </p>
-          <h1 className="titulo text-4xl">{caja.nombre}</h1>
-          {caja.descripcion && <p className="text-sm text-tenue mt-1">{caja.descripcion}</p>}
+        <div className="flex items-end gap-4">
+          <FotoInstrumental
+            codigo={caja.codigo}
+            nombre={caja.nombre}
+            archivoId={archivos.find((a) => a.vigente && esFoto(a))?.id}
+            tam="w-28 h-28 sm:w-36 sm:h-36"
+          />
+          <div>
+            <p className="font-mono text-xs uppercase tracking-widest text-tenue">
+              <Link href="/conteo" className="hover:underline">
+                Conteo de cajas
+              </Link>{" "}
+              / {caja.codigo}
+            </p>
+            <h1 className="titulo text-4xl">{caja.nombre}</h1>
+            {caja.descripcion && <p className="text-sm text-tenue mt-1">{caja.descripcion}</p>}
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={`/taller/${caja.codigo}`} className="btn">
@@ -87,6 +98,11 @@ export default async function CajaPage({ params }: { params: Promise<{ codigo: s
       ) : (
         <TablaCaja cajaId={caja.id} filas={filas} />
       )}
+
+      <section className="space-y-3">
+        <h2 className="titulo text-2xl">Archivos de la caja</h2>
+        <Archivos entidad="caja" entidadId={caja.id} archivos={archivos} />
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card p-4 space-y-3">

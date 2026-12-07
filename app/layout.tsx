@@ -12,7 +12,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: ap?.empresa ?? "Cajas de Instrumental", description: "Control de producción y stock de cajas de instrumental quirúrgico" };
 }
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+// themeColor: la barra del navegador del celular toma el color del fondo (claro u oscuro)
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#e9ecef" },
+    { media: "(prefers-color-scheme: dark)", color: "#111417" },
+  ],
+};
 
 const COLOR_OK = /^#[0-9a-f]{6}$/i;
 

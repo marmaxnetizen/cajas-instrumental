@@ -45,6 +45,7 @@ await db.exec(leer("supabase/migrations/0010_sets_y_entrega_parcial.sql")); cons
 await db.exec(leer("supabase/migrations/0011_stock_emergencia_y_procesos.sql")); console.log("ok    0011_stock_emergencia_y_procesos.sql");
 await db.exec(leer("supabase/migrations/0012_guia_armado.sql")); console.log("ok    0012_guia_armado.sql");
 await db.exec(leer("supabase/migrations/0013_propuestas.sql")); console.log("ok    0013_propuestas.sql");
+await db.exec(leer("supabase/migrations/0014_baja_con_historial.sql")); console.log("ok    0014_baja_con_historial.sql");
 
 // ---------- datos iniciales ----------
 ok((await q1(`select count(*)::int n from taller.cajas`)).n === 3, "3 cajas");
@@ -301,6 +302,18 @@ await db.exec(`insert into taller.propuestas (tabla, registro_id, campo, valor, 
 ok((await q1(`select estado from taller.propuestas limit 1`)).estado === "pendiente", "una propuesta nueva queda pendiente");
 await err(`insert into taller.propuestas (tabla, campo, valor) values ('cajas', 'x', 'y')`, "solo se proponen datos de instrumentales, componentes o avisos");
 await err(`insert into taller.propuestas (tabla, campo, valor) values ('aviso', 'x', '  ')`, "una propuesta no puede venir vacía");
+// ---------- 0014: baja de una medida con historial ----------
+const bi = (await q1(`insert into taller.instrumentales (codigo, nombre, tipo) values ('B-1','Baja','medidas') returning id`)).id;
+const bm = (await q1(`insert into taller.componentes (instrumental_id, clase, codigo_o_medida) values ('${bi}','medida','Ø62') returning id`)).id;
+await db.query(`select taller.ajustar_stock('stock', '${bm}', 7, 'Max')`);
+await db.query(`select taller.ajustar_stock('stock', '${bm}', -7, 'Max', 'correccion')`);
+await db.exec(`delete from taller.componentes where id='${bm}'`);
+const hb = await filas(`select componente_id, componente_nombre from taller.movimientos where instrumental_id='${bi}'`);
+ok(hb.length === 2 && hb.every((h) => h.componente_id === null && h.componente_nombre), "se borra una medida con historial y sus 2 movimientos quedan con el nombre");
+await db.exec(`reset role;`); // como dueño de la base: el que frena es el candado, no los permisos
+await err(`update taller.movimientos set delta = 0, componente_id = null`, "el historial sigue sin editarse aunque se toque una referencia");
+await err(`update taller.movimientos set componente_id = '${bi}' where componente_id is null`, "una referencia del historial no se puede cambiar por otra");
+await db.exec(`set role service_role;`);
 }
 console.log(fallas ? `\n${fallas} FALLAS` : "\nTODO OK");
 process.exit(fallas ? 1 : 0);

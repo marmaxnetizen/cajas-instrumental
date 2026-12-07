@@ -24,7 +24,7 @@ app/archivos/[id]        abre un archivo con link firmado de 10 min (?descargar 
 lib/calculos.ts      ★   lógica de negocio (stock completo, estados, cajas que alcanza, faltantes, armado, qué fabricar)
 lib/datos.ts             lecturas · lib/db.ts cliente service_role · lib/sesion.ts cookie firmada
 middleware.ts            todas las rutas piden sesión (salvo /pedir con clave, /api/cron y /api/claude con secreto)
-supabase/migrations/     0001–0006 app anterior (esquema public) · 0007 esquema taller · 0008 datos iniciales · 0009 pedidos por QR y órdenes · 0010 sets, entrega parcial e invitaciones · 0011 stock de emergencia y procesos · 0012 guía de producción (armado) · 0013 propuestas de datos
+supabase/migrations/     0001–0006 app anterior (esquema public) · 0007 esquema taller · 0008 datos iniciales · 0009 pedidos por QR y órdenes · 0010 sets, entrega parcial e invitaciones · 0011 stock de emergencia y procesos · 0012 guía de producción (armado) · 0013 propuestas de datos · 0014 baja de medidas con historial
 scripts/                 hash-password, probar-sql (app anterior), probar-taller (app nueva)
 tests/calculos.test.ts   tests de los cálculos
 ```
@@ -32,7 +32,7 @@ tests/calculos.test.ts   tests de los cálculos
 ## 2. Supabase
 
 1. Crear el proyecto en <https://supabase.com>.
-2. **SQL Editor**: correr en orden las migraciones de `supabase/migrations/` (0001 a 0013). La 0008 carga el catálogo
+2. **SQL Editor**: correr en orden las migraciones de `supabase/migrations/` (0001 a 0014). La 0008 carga el catálogo
    inicial (todo con stock en 0, `cant_por_caja = 1` y marcado «A confirmar») y pasa los planos de la app anterior.
    Si Supabase avisa «tablas sin RLS», elegí **Run without RLS**: el script activa RLS en todas las tablas al final.
 3. **Integrations → Data API → Settings → Exposed schemas**: agregar `taller` y guardar.

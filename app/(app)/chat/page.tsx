@@ -2,6 +2,7 @@ import { db, sinError } from "@/lib/db";
 import { quienSoy } from "@/lib/sesion-servidor";
 import type { Mensaje } from "@/lib/tipos";
 import Chat from "./Chat";
+import PreguntaleAlInge from "./PreguntaleAlInge";
 
 export default async function ChatPage() {
   const [yo, mensajes] = await Promise.all([
@@ -14,6 +15,7 @@ export default async function ChatPage() {
         <p className="font-mono text-xs uppercase tracking-widest text-tenue">Equipo</p>
         <h1 className="titulo text-4xl">Chat</h1>
       </div>
+      <PreguntaleAlInge />
       <Chat yo={yo} iniciales={mensajes} />
     </div>
   );

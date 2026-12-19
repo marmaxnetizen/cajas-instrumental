@@ -416,6 +416,23 @@ export function infoFaltante(f: DatosFicha): { clave: ClaveFaltante; pregunta: s
   return out;
 }
 
+/**
+ * Qué archivos le faltan a una pieza (true = falta). 2D = PDF/DXF/DWG o una imagen cuyo nombre empieza con «Plano».
+ * 3D = STL/STP/STEP. Código G = programa de mecanizado; si la pieza no se fabrica en el taller (se compra hecha), no lo necesita.
+ */
+export function archivosQueFaltan(
+  archivos: { nombre: string; tipo: string }[],
+  opciones: { seFabrica: boolean },
+): { plano2d: boolean; modelo3d: boolean; codigoG: boolean } {
+  const tipo = (a: { tipo: string }) => a.tipo.toLowerCase();
+  const es2d = (a: { nombre: string; tipo: string }) => EXT_2D.includes(tipo(a)) || (EXT_FOTO.includes(tipo(a)) && /^plano/i.test(a.nombre.trim()));
+  return {
+    plano2d: !archivos.some(es2d),
+    modelo3d: !archivos.some((a) => [...EXT_3D, "stl"].includes(tipo(a))),
+    codigoG: opciones.seFabrica && !archivos.some((a) => EXT_CNC.includes(tipo(a))),
+  };
+}
+
 /** Terminadas de una línea de pedido: la pieza/set entero, o las unidades de una medida suelta. */
 export function terminadasLinea(inst: InstCalc, componenteId?: string | null): number {
   if (!componenteId) return piezasTerminadas(inst);

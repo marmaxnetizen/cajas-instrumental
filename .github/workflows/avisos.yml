@@ -1,6 +1,7 @@
 name: Avisos por WhatsApp
 
 # Resumen 6:40 y recordatorios 9:40, 12:40 y 15:40 (hora de Argentina = UTC−3).
+# Los viernes 16:00 se arma la tarea semanal de datos faltantes.
 # GitHub puede atrasar unos minutos los horarios programados. Solo corre desde la rama main.
 # Necesita el secreto CRON_SECRET en GitHub (Settings → Secrets and variables → Actions), igual al de Vercel.
 on:
@@ -9,10 +10,11 @@ on:
     - cron: "40 12 * * *"
     - cron: "40 15 * * *"
     - cron: "40 18 * * *"
+    - cron: "0 19 * * 5" # viernes 16:00 (Argentina): tarea de datos faltantes de la semana
   workflow_dispatch:
     inputs:
       tipo:
-        description: "resumen o recordatorio"
+        description: "resumen, recordatorio o faltantes-semanal"
         default: resumen
 
 jobs:
@@ -32,6 +34,7 @@ jobs:
             "40 12 * * *") Q="tipo=recordatorio&hora=09:40" ;;
             "40 15 * * *") Q="tipo=recordatorio&hora=12:40" ;;
             "40 18 * * *") Q="tipo=recordatorio&hora=15:40" ;;
+            "0 19 * * 5")  Q="tipo=faltantes-semanal" ;;
             *)             Q="tipo=${TIPO_MANUAL:-resumen}&hora=09:40" ;;
           esac
           curl -fsS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/resumen-diario?$Q"

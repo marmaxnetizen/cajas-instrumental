@@ -27,9 +27,10 @@ En Windows, si PowerShell bloquea `npm`/`npx`, usar `npm.cmd` / `npx.cmd`.
    Nunca hacer `update ... set stock = ...` desde la app. El historial (`movimientos`) es solo inserción.
 4. **Reglas duplicadas a propósito**: `taller.armar_caja` ↔ `planArmadoCaja`, `taller.finalizar_pedido` ↔ `planFinalizarPedido` y `taller.revisar_stock_emergencia` ↔ `faltanteEmergencia` (vista previa en `lib/calculos.ts`).
    Si cambia una, cambia la otra; `tests/calculos.test.ts` y `scripts/probar-taller.mjs` prueban el mismo caso.
-5. **Acceso**: contraseña única (`APP_PASSWORD_HASH`) + nombre elegido, en cookie firmada (`lib/sesion.ts`, `middleware.ts`).
-   No hay roles, pero el taller es **privado**: solo personas habilitadas por invitación (`taller.invitaciones`, `quienSoy()` revisa que la persona esté activa).
-   Excepciones sin sesión: `/pedir` (solo con la clave del QR `?k=`; crea pedidos «por recepcionar» y nunca muestra stock), `/pedir/seguimiento/<token>`,
+5. **Acceso**: se entra con un **enlace para compartir** (`/entrar/<token>`, como un Google Drive): quien lo abre escribe su nombre y queda en cookie firmada (`lib/sesion.ts`, `middleware.ts`).
+   En `taller.config` (clave `acceso`) solo se guarda el hash del token y la versión; «Cambiar enlace» en Administración → Configuración sube la versión y los enlaces viejos dejan de andar (`quienSoy()` lo revisa).
+   La contraseña única (`APP_PASSWORD_HASH`) queda como acceso de respaldo del administrador. No hay roles, pero el taller es **privado**: también entran personas habilitadas por invitación (`taller.invitaciones`), y `quienSoy()` revisa que la persona esté activa.
+   Excepciones sin sesión: `/entrar/<token>`, `/pedir` (solo con la clave del QR `?k=`; crea pedidos «por recepcionar» y nunca muestra stock), `/pedir/seguimiento/<token>`,
    `/api/cron` (CRON_SECRET) y `/api/claude` (CLAUDE_API_TOKEN, autor «Claude»).
    La base no tiene acceso público: todo pasa por el servidor con `lib/db.ts` (service_role, esquema `taller`).
    Si agregás una tabla en `taller`: `enable row level security`, `revoke all ... from public, anon, authenticated`,
@@ -45,14 +46,14 @@ En Windows, si PowerShell bloquea `npm`/`npx`, usar `npm.cmd` / `npx.cmd`.
 
 ## Mapa
 ```
-app/(app)/            conteo (/), cajas/[codigo], instrumental, produccion (órdenes, partes, terminadas, entregados, pedido/[id], avisos), stock, admin (calidad, config), tareas, novedades, chat
+app/(app)/            inicio (/), producir, puesto/[id], guia, conteo, cajas/[codigo], instrumental, produccion (órdenes, partes, terminadas, entregados, pedido/[id], avisos), stock, admin (calidad, config), tareas, novedades, chat
 app/pedir/            QR de pedidos PÚBLICO (sin contraseña) y /pedir/seguimiento/[token]      app/api/cron/  resumen diario (CRON_SECRET)
-app/taller/[codigo]    vista del QR (celular)      app/ingresar/  contraseña + nombre
+app/taller/[codigo]    vista del QR (celular)      app/ingresar/  nombre (y contraseña de respaldo)   app/entrar/[token]  enlace para compartir
 lib/calculos.ts       ★ lógica de negocio y regla de armado (vista previa)
 lib/datos.ts          lecturas      lib/db.ts  cliente service_role (esquema taller)
 lib/pedidos.ts        lecturas de pedidos      lib/notificar.ts  avisos (WhatsApp CallMeBot / Telegram / ntfy)      lib/resumen.ts  resumen 6:40 y recordatorios
 lib/emergencia.ts     stock de emergencia (mínimo de cajas armadas → órdenes de reposición RE-…)      lib/faltantes.ts      información que falta cargar      app/api/claude  API para que Claude cargue datos (scripts/claude-api.mjs)      .github/workflows/avisos.yml  horarios de los avisos
-supabase/migrations/  0001 tablas · 0002 RLS · 0003 RPC · 0004 planos · 0005 novedades y tareas · 0006 chat · 0007 esquema taller · 0008 datos · 0009 pedidos QR · 0010 sets, parciales, invitaciones · 0011 stock de emergencia y procesos · 0012 guía de producción (armado) · 0013 propuestas de datos · 0014 baja con historial       supabase/seed.sql  datos de ejemplo
+supabase/migrations/  0001 tablas · 0002 RLS · 0003 RPC · 0004 planos · 0005 novedades y tareas · 0006 chat · 0007 esquema taller · 0008 datos · 0009 pedidos QR · 0010 sets, parciales, invitaciones · 0011 stock de emergencia y procesos · 0012 guía de producción (armado) · 0013 propuestas de datos · 0014 baja con historial · 0015 inicio y enlace para compartir       supabase/seed.sql  datos de ejemplo
 scripts/              hash-password, probar-sql (app anterior), probar-taller
 ```
 Más contexto: `README.md` (instalación y funcionamiento) y `DECISIONES.md` (por qué se hizo cada cosa).

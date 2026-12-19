@@ -130,3 +130,13 @@ Basado en las fotos de las carpetas «Realizar pedidos» y «Órdenes de producc
 3. **Lo que viene (pedido por el dueño):** app de costeo (costo de 1 pieza y producción por hora) y un agente de atención al
    cliente que arme cotizaciones a partir del pedido; si el cliente acepta precio y forma de pago, el pedido pasa a la app del
    taller para fabricar. Se usan los procesos y tiempos de esta migración.
+
+---
+
+## Inicio «¿A qué entrás?», puesto de trabajo y acceso por enlace (migración 0015)
+
+1. **Inicio por tarea:** `/` pregunta qué se viene a hacer (producir, ver un plano, cargar stock, ver stock, pedidos) y tiene un buscador de piezas que lleva al puesto de trabajo. La Guía pasó a `/guia`.
+2. **Puesto de trabajo (`/puesto/<id>`):** todo de una pieza en una pantalla (stock, plano 2D, 3D, código G con simulador, pasos y «Cargar lo hecho»). Lo que falta se marca en rojo con «FALTA» y su botón de carga (`archivosQueFaltan` en `calculos.ts`; una pieza comprada hecha no lleva código G).
+3. **Datos faltantes:** los viernes a las 16 h se crea (o se actualiza, si ya hay una abierta) la tarea «Cargar datos faltantes de la semana»; lo que no se carga pasa a la semana siguiente.
+4. **El Inge sin IA:** preguntas frecuentes con respuesta fija y botón a la pantalla justa (`lib/inge.ts`). No se conecta a ninguna IA externa, así que no tiene costo.
+5. **Acceso por enlace:** pensado como compartir un Google Drive. Quien abre `/entrar/<token>` escribe su nombre y entra, para que cada carga quede firmada. En la base se guarda solo el hash del token y una versión; «Cambiar enlace» sube la versión y los enlaces y sesiones anteriores dejan de servir. Riesgo asumido: quien tenga el enlace puede cargar stock; por eso el aviso en pantalla y el botón para cambiarlo. Una persona desactivada no vuelve a entrar con el enlace. La contraseña queda como respaldo del administrador.

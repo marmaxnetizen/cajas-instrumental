@@ -1,7 +1,9 @@
 "use server";
 import { BUCKET, db, sinError } from "@/lib/db";
 import { quienSoy } from "@/lib/sesion-servidor";
-import { leerApariencia, registrarNovedad } from "@/lib/datos";
+import { leerApariencia, leerConfig, registrarNovedad } from "@/lib/datos";
+import { hashDeToken, nuevoToken, type ConfigAcceso } from "@/lib/acceso";
+import { urlBase } from "@/lib/qr";
 import { obligatorio, seguro, texto } from "@/lib/acciones";
 import { extension, IMAGENES } from "@/lib/formato";
 import type { ResultadoAccion } from "@/components/FormAccion";
@@ -118,4 +120,27 @@ export async function cambiarClavePedir(): Promise<ResultadoAccion> {
     sinError(await db().from("config").upsert({ clave: "pedir", valor: { clave } }));
     await registrarNovedad(yo, "acceso", "Se cambió el link del QR de pedidos", "Los QR impresos anteriores ya no sirven.");
   });
+}
+
+/**
+ * Crea o cambia el enlace para compartir. Guarda solo el hash; el enlace completo se devuelve esta única vez.
+ * Al cambiarlo sube la versión: los enlaces anteriores y las sesiones abiertas con ellos dejan de servir.
+ */
+export async function crearEnlaceAcceso(): Promise<{ ok: true; enlace: string } | { ok: false; error: string }> {
+  const yo = await quienSoy();
+  try {
+    const actual = await leerConfig<ConfigAcceso | null>("acceso", null);
+    const token = nuevoToken();
+    const valor: ConfigAcceso = { hash: hashDeToken(token), version: (actual?.version ?? 0) + 1, creado_en: new Date().toISOString(), creado_por: yo };
+    sinError(await db().from("config").upsert({ clave: "acceso", valor }));
+    await registrarNovedad(
+      yo,
+      "acceso",
+      actual ? "Se cambió el enlace para compartir" : "Se creó el enlace para compartir",
+      actual ? "Los enlaces anteriores y las sesiones abiertas con ellos ya no sirven." : null,
+    );
+    return { ok: true, enlace: `${await urlBase()}/entrar/${token}` };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
 }

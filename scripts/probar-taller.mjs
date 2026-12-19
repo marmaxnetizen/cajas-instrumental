@@ -46,6 +46,7 @@ await db.exec(leer("supabase/migrations/0011_stock_emergencia_y_procesos.sql"));
 await db.exec(leer("supabase/migrations/0012_guia_armado.sql")); console.log("ok    0012_guia_armado.sql");
 await db.exec(leer("supabase/migrations/0013_propuestas.sql")); console.log("ok    0013_propuestas.sql");
 await db.exec(leer("supabase/migrations/0014_baja_con_historial.sql")); console.log("ok    0014_baja_con_historial.sql");
+await db.exec(leer("supabase/migrations/0015_inicio_y_enlace.sql")); console.log("ok    0015_inicio_y_enlace.sql");
 
 // ---------- datos iniciales ----------
 ok((await q1(`select count(*)::int n from taller.cajas`)).n === 3, "3 cajas");
@@ -314,6 +315,12 @@ await db.exec(`reset role;`); // como dueño de la base: el que frena es el cand
 await err(`update taller.movimientos set delta = 0, componente_id = null`, "el historial sigue sin editarse aunque se toque una referencia");
 await err(`update taller.movimientos set componente_id = '${bi}' where componente_id is null`, "una referencia del historial no se puede cambiar por otra");
 await db.exec(`set role service_role;`);
+// ---------- 0015: inicio y enlace para compartir (sin estructura nueva: usa config y tareas) ----------
+ok((await q1(`select count(*)::int n from taller.novedades where titulo like 'Nuevo inicio, puesto de trabajo%'`)).n === 1, "0015 deja el aviso en Novedades");
+await db.exec(`insert into taller.config (clave, valor) values ('acceso', '{"hash":"abc","version":1}')`);
+ok((await q1(`select (valor->>'version')::int v from taller.config where clave='acceso'`)).v === 1, "el enlace para compartir se guarda en config (solo el hash)");
+await db.exec(`insert into taller.tareas (titulo, detalle, creado_por) values ('Cargar datos faltantes de la semana', 'x', 'Sistema')`);
+ok((await q1(`select count(*)::int n from taller.tareas where titulo='Cargar datos faltantes de la semana' and hecha=false`)).n === 1, "la tarea semanal de faltantes se puede crear");
 }
 console.log(fallas ? `\n${fallas} FALLAS` : "\nTODO OK");
 process.exit(fallas ? 1 : 0);

@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { enlaceVigente } from "@/lib/sesion-servidor";
 import { COOKIE_SESION, firmarSesion, leerSesion, opcionesCookie, rutaSegura } from "@/lib/sesion";
 
 const MAX_INTENTOS = 5; // fallidos, por minuto y por IP
@@ -42,15 +43,28 @@ export async function ingresar(_prev: { error?: string } | null, fd: FormData): 
 
 export async function elegirNombre(fd: FormData) {
   const jar = await cookies();
-  if (!(await leerSesion(jar.get(COOKIE_SESION)?.value))) redirect("/ingresar");
+  const sesion = await leerSesion(jar.get(COOKIE_SESION)?.value);
+  if (!sesion) redirect("/ingresar");
+  const porEnlace = sesion.acceso !== undefined; // entró con el enlace para compartir
+  if (porEnlace && !(await enlaceVigente(sesion.acceso!))) redirect("/ingresar?enlace_vencido=1");
   const volver = rutaSegura(String(fd.get("volver") ?? ""));
   const nuevo = String(fd.get("nuevo") ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
   let nombre = String(fd.get("nombre") ?? "").trim();
 
   // El taller es privado: solo se puede elegir a una persona HABILITADA (invitada). Un nombre nuevo solo se acepta
-  // la primera vez, cuando todavía no hay nadie habilitado (para que el dueño pueda entrar y mandar las invitaciones).
+  // la primera vez, cuando todavía no hay nadie habilitado (para que el dueño pueda entrar y mandar las invitaciones),
+  // o si la sesión vino del enlace para compartir (ahí cada uno escribe su nombre; una persona desactivada sigue sin poder entrar).
   const { count: habilitadas } = await db().from("personas").select("id", { count: "exact", head: true }).eq("activa", true);
-  if (nuevo && (habilitadas ?? 0) === 0) {
+  if (nuevo && porEnlace) {
+    const { data: existe } = await db().from("personas").select("nombre, activa").ilike("nombre", nuevo.replace(/[\\%_]/g, "\\$&")).maybeSingle();
+    if (existe && !existe.activa) redirect(`/ingresar/nombre?volver=${encodeURIComponent(volver)}&error=2`);
+    if (existe) nombre = existe.nombre;
+    else {
+      const { error } = await db().from("personas").insert({ nombre: nuevo });
+      if (error) throw new Error(error.message);
+      nombre = nuevo;
+    }
+  } else if (nuevo && (habilitadas ?? 0) === 0) {
     const { data: existe } = await db().from("personas").select("id, nombre").ilike("nombre", nuevo).maybeSingle();
     if (existe) {
       nombre = existe.nombre;
@@ -66,7 +80,7 @@ export async function elegirNombre(fd: FormData) {
   }
   if (!nombre) redirect(`/ingresar/nombre?volver=${encodeURIComponent(volver)}&error=1`);
 
-  jar.set(COOKIE_SESION, await firmarSesion({ nombre }), opcionesCookie);
+  jar.set(COOKIE_SESION, await firmarSesion({ nombre, acceso: sesion.acceso }), opcionesCookie);
   redirect(volver);
 }
 

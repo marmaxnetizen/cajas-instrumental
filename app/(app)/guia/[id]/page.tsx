@@ -2,13 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db, sinError } from "@/lib/db";
 import { archivosDe, cargarCatalogo, usosDe } from "@/lib/datos";
-import { TIPO_LABEL } from "@/lib/calculos";
+import { archivosQueFaltan, TIPO_LABEL } from "@/lib/calculos";
 import { esFoto, iconoArchivo, IMAGENES, PROGRAMAS_CNC } from "@/lib/formato";
 import type { Archivo, Nota, Proceso } from "@/lib/tipos";
 import FotoInstrumental from "@/components/FotoInstrumental";
 import TextoFormato from "@/components/TextoFormato";
 import EditorTexto from "@/components/EditorTexto";
 import { Etiqueta } from "@/components/Estado";
+import CargarFaltante from "@/components/CargarFaltante";
 
 /** Guía de producción de un instrumental: qué es, sus partes (con foto, plano, máquina y proceso) y cómo se arma. */
 export default async function GuiaInstrumental({ params }: { params: Promise<{ id: string }> }) {
@@ -31,6 +32,7 @@ export default async function GuiaInstrumental({ params }: { params: Promise<{ i
   ]);
   const vigentes = archivos.filter((a) => a.vigente);
   const foto = vigentes.find((a) => esFoto(a))?.id;
+  const falta = archivosQueFaltan([...vigentes, ...archivosComp.filter((a) => a.vigente)], { seFabrica: inst.origen === "propia" });
   const palabra = inst.tipo === "medidas" ? "Medidas" : "Partes";
 
   return (
@@ -38,13 +40,13 @@ export default async function GuiaInstrumental({ params }: { params: Promise<{ i
       {/* Encabezado */}
       <div className="space-y-3">
         <p className="font-mono text-xs uppercase tracking-widest text-tenue">
-          <Link href="/" className="hover:underline">
+          <Link href="/guia" className="hover:underline">
             Guía
           </Link>
           {usos.map((u) => (
             <span key={u.caja.id}>
               {" / "}
-              <Link href={`/#${u.caja.codigo}`} className="hover:underline">
+              <Link href={`/guia#${u.caja.codigo}`} className="hover:underline">
                 {u.caja.codigo}
               </Link>
             </span>
@@ -92,6 +94,12 @@ export default async function GuiaInstrumental({ params }: { params: Promise<{ i
       {/* Planos y archivos del instrumental */}
       <section className="card p-4 space-y-3">
         <h2 className="titulo text-2xl">Planos y archivos</h2>
+        {falta.plano2d && <CargarFaltante que="plano2d" entidad="instrumental" entidadId={inst.id} />}
+        {falta.modelo3d && <CargarFaltante que="modelo3d" entidad="instrumental" entidadId={inst.id} />}
+        {falta.codigoG && <CargarFaltante que="codigoG" entidad="instrumental" entidadId={inst.id} />}
+        <Link href={`/puesto/${inst.id}`} className="btn btn-primario inline-flex">
+          🛠 Abrir el puesto de trabajo
+        </Link>
         <ListaArchivos archivos={vigentes} volver={`/guia/${inst.id}`} vacio="No hay planos cargados para el instrumental completo." />
       </section>
 

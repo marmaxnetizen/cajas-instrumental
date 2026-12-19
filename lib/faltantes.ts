@@ -1,6 +1,6 @@
 import "server-only";
 import { archivosDe, cargarCatalogo, composicionDe } from "./datos";
-import { componentesDe, infoFaltante, type ClaveFaltante } from "./calculos";
+import { archivosQueFaltan, componentesDe, infoFaltante, type ClaveFaltante } from "./calculos";
 
 export interface PiezaConFaltantes {
   instId: string;
@@ -52,4 +52,37 @@ export function elegirPreguntas(faltantes: PiezaConFaltantes[], n: number, semil
   if (todas.length === 0) return [];
   const desde = (semilla * n) % todas.length;
   return Array.from({ length: Math.min(n, todas.length) }, (_, i) => todas[(desde + i) % todas.length]);
+}
+
+const ROTULO: Partial<Record<ClaveFaltante, string>> = {
+  foto: "foto",
+  maquina: "máquina",
+  herramientas: "herramientas",
+  proceso: "proceso",
+  etapa: "etapa",
+  medidas: "medidas o partes",
+  confirmar: "confirmar cantidad por caja",
+};
+
+/**
+ * Detalle de la tarea semanal de datos faltantes: una línea por pieza con lo que falta cargar.
+ * Los archivos (plano 2D, 3D y código G) se juzgan con `archivosQueFaltan`; el resto, con la información de la ficha.
+ */
+export async function lineasFaltantesSemanales(): Promise<string[]> {
+  const cat = await cargarCatalogo();
+  const [fichas, arch, archComp] = await Promise.all([
+    cargarFaltantes(),
+    archivosDe("instrumental", cat.instrumentales.map((i) => i.id)),
+    archivosDe("componente", cat.instrumentales.flatMap((i) => i.componentes.map((c) => c.id))),
+  ]);
+  const deFicha = new Map(fichas.map((f) => [f.instId, f.preguntas.map((p) => ROTULO[p.clave]).filter((x): x is string => !!x)]));
+  const lineas: string[] = [];
+  for (const inst of cat.instrumentales) {
+    const propios = arch.filter((a) => a.entidad_id === inst.id && a.vigente);
+    const deSusPartes = archComp.filter((a) => a.vigente && inst.componentes.some((c) => c.id === a.entidad_id));
+    const f = archivosQueFaltan([...propios, ...deSusPartes], { seFabrica: inst.origen === "propia" });
+    const faltan = [f.plano2d && "plano 2D", f.modelo3d && "3D", f.codigoG && "código G", ...(deFicha.get(inst.id) ?? [])].filter(Boolean);
+    if (faltan.length) lineas.push(`• ${inst.codigo} ${inst.nombre}: ${faltan.join(", ")}`);
+  }
+  return lineas;
 }

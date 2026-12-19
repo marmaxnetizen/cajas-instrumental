@@ -5,6 +5,8 @@ import { BUCKET, db } from "@/lib/db";
 import { leerApariencia } from "@/lib/datos";
 import { quienSoy } from "@/lib/sesion-servidor";
 
+const MIME_VISIBLE: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
+
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   await quienSoy(); // el taller es privado: también corta a las personas desactivadas
   const { id } = await params;
@@ -22,6 +24,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
   }
   if (!ruta) return new NextResponse("No existe el archivo", { status: 404 });
+
+  // PDF e imágenes subidos sin tipo (los de Claude quedaron como «binario»): se entregan desde acá con el tipo correcto
+  // para que el navegador los muestre en vez de bajarlos. Solo si pesan poco (Vercel corta las respuestas de más de 4,5 MB).
+  const mime = MIME_VISIBLE[nombre.split(".").pop()?.toLowerCase() ?? ""];
+  if (!descargar && mime) {
+    const { data: archivo } = await db().storage.from(BUCKET).download(ruta);
+    if (archivo && archivo.size < 4_000_000 && archivo.type !== mime) {
+      return new NextResponse(archivo, { headers: { "content-type": mime, "content-disposition": "inline", "cache-control": "private, max-age=600" } });
+    }
+  }
 
   const { data, error } = await db().storage.from(BUCKET).createSignedUrl(ruta, 600, descargar ? { download: nombre } : undefined);
   if (error || !data) return new NextResponse("No se pudo abrir el archivo", { status: 502 });

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db, sinError } from "@/lib/db";
 import { archivosDe, cargarCatalogo, usosDe } from "@/lib/datos";
-import { archivosQueFaltan, piezasTerminadas, TIPO_LABEL } from "@/lib/calculos";
-import { IMAGENES, PROGRAMAS_CNC, iconoArchivo } from "@/lib/formato";
+import { archivosQueFaltan, esCodigoG, piezasTerminadas, TIPO_LABEL } from "@/lib/calculos";
+import { IMAGENES, iconoArchivo, viejosAlFinal } from "@/lib/formato";
 import type { Archivo, Proceso } from "@/lib/tipos";
 import Visor3D from "@/components/Visor3DDinamico";
 import CargarFaltante from "@/components/CargarFaltante";
@@ -31,14 +31,14 @@ export default async function PuestoPage({ params }: { params: Promise<{ id: str
   ]);
   const propios = archInst.filter((a) => a.vigente);
   const deLasPartes = archPartes.filter((a) => a.vigente);
-  const todos = [...propios, ...deLasPartes];
+  const todos = viejosAlFinal([...propios, ...deLasPartes]);
   const falta = archivosQueFaltan(todos, { seFabrica: inst.origen === "propia" });
 
   const plano = todos.find(es2dVisible);
   const stl = todos.find((a) => a.tipo === "stl");
   const otros3d = todos.filter((a) => ["stp", "step"].includes(a.tipo));
   const otros2d = todos.filter((a) => ["dwg", "dxf"].includes(a.tipo));
-  const programas = todos.filter((a) => PROGRAMAS_CNC.includes(a.tipo));
+  const programas = todos.filter(esCodigoG);
   const volver = `/puesto/${id}`;
   const usos = usosDe(cat, id);
   const procsInst = procesos.filter((p) => !p.componente_id);
@@ -218,7 +218,7 @@ function ArchivosLinks({ archivos, volver }: { archivos: Archivo[]; volver: stri
               <span aria-hidden="true">{icono}</span> {a.nombre.replace(/\.[^.]+$/, "")}.{a.tipo}
               {abre ? "" : " (descargar)"}
             </a>
-            {PROGRAMAS_CNC.includes(a.tipo) && (
+            {esCodigoG(a) && (
               <a
                 href={`/simulador-cnc.html?archivo=${a.id}&nombre=${encodeURIComponent(a.nombre.replace(/\.[^.]+$/, ""))}&volver=${encodeURIComponent(volver)}`}
                 className="btn btn-primario"

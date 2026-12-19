@@ -397,6 +397,13 @@ const EXT_2D = ["pdf", "dwg", "dxf"];
 const EXT_3D = ["stp", "step"];
 const EXT_CNC = ["txt", "nc", "gcode", "ngc", "tap", "cnc"];
 
+/** ¿Es un programa CNC? Los .txt de notas («Detalles…», «Comparativa…», «Ficha…») no son código G. */
+export function esCodigoG(a: { nombre: string; tipo: string }): boolean {
+  const tipo = a.tipo.toLowerCase();
+  if (!EXT_CNC.includes(tipo)) return false;
+  return tipo !== "txt" || !/^(detalles|comparativa|ficha)/i.test(a.nombre.trim());
+}
+
 /** Qué le falta a la ficha de una pieza, como preguntas cortas. Las tercerizadas no piden programa, máquina ni herramientas. */
 export function infoFaltante(f: DatosFicha): { clave: ClaveFaltante; pregunta: string }[] {
   const tiene = (exts: string[]) => f.archivos.some((a) => exts.includes(a));
@@ -429,7 +436,7 @@ export function archivosQueFaltan(
   return {
     plano2d: !archivos.some(es2d),
     modelo3d: !archivos.some((a) => [...EXT_3D, "stl"].includes(tipo(a))),
-    codigoG: opciones.seFabrica && !archivos.some((a) => EXT_CNC.includes(tipo(a))),
+    codigoG: opciones.seFabrica && !archivos.some(esCodigoG),
   };
 }
 

@@ -38,6 +38,13 @@ async function llamar(metodo, cuerpo, query = "") {
   return j;
 }
 
+// Tipo del archivo según la extensión: sin esto el navegador descarga los PDF e imágenes en vez de mostrarlos.
+function tipoMime(nombre) {
+  const ext = path.extname(nombre).slice(1).toLowerCase();
+  const m = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", txt: "text/plain; charset=utf-8", stl: "model/stl" };
+  return m[ext] ?? "application/octet-stream";
+}
+
 if (cmd === "get") {
   console.log(JSON.stringify(await llamar("GET", null, `?que=${encodeURIComponent(args[0] ?? "faltantes")}`), null, 2));
 } else if (cmd === "post") {
@@ -47,7 +54,7 @@ if (cmd === "get") {
   const nombre = path.basename(archivo);
   const datos = fs.readFileSync(archivo);
   const p = await llamar("POST", { accion: "preparar_subida", entidad, entidad_id: id, nombre, tamano: datos.length });
-  const up = await fetch(p.url, { method: "PUT", body: datos, headers: { "content-type": "application/octet-stream", "x-upsert": "false" } });
+  const up = await fetch(p.url, { method: "PUT", body: datos, headers: { "content-type": tipoMime(nombre), "x-upsert": "false" } });
   if (!up.ok) {
     console.error("No se pudo subir:", up.status, await up.text());
     process.exit(1);

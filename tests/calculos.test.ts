@@ -7,6 +7,7 @@ import {
   planFinalizarPedido,
   infoFaltante,
   archivosQueFaltan,
+  esCodigoG,
   terminadasLinea,
   estadoEnCaja,
   filasComponentes,
@@ -286,6 +287,15 @@ describe("tiempos de procesos", () => {
   });
   it("sin tiempos cargados no inventa piezas por hora", () => {
     expect(tiemposProcesos([]).piezasPorHora).toBeNull();
+  });
+});
+
+describe("esCodigoG", () => {
+  it("un .txt de notas no es código G; un programa sí", () => {
+    expect(esCodigoG({ nombre: "Detalles - Tapón de impactor", tipo: "txt" })).toBe(false);
+    expect(esCodigoG({ nombre: "Programa CNC IA - Tapón - Torno OP1", tipo: "txt" })).toBe(true);
+    expect(esCodigoG({ nombre: "O1234", tipo: "nc" })).toBe(true);
+    expect(archivosQueFaltan([{ nombre: "Detalles", tipo: "txt" }], { seFabrica: true }).codigoG).toBe(true);
   });
 });
 

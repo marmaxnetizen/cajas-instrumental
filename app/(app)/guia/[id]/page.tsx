@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db, sinError } from "@/lib/db";
 import { archivosDe, cargarCatalogo, usosDe } from "@/lib/datos";
-import { archivosQueFaltan, TIPO_LABEL } from "@/lib/calculos";
-import { esFoto, iconoArchivo, IMAGENES, PROGRAMAS_CNC } from "@/lib/formato";
+import { archivosQueFaltan, esCodigoG, TIPO_LABEL } from "@/lib/calculos";
+import { esFoto, iconoArchivo, IMAGENES } from "@/lib/formato";
 import type { Archivo, Nota, Proceso } from "@/lib/tipos";
 import FotoInstrumental from "@/components/FotoInstrumental";
 import TextoFormato from "@/components/TextoFormato";
@@ -214,7 +214,7 @@ function ListaArchivos({ archivos, vacio, volver }: { archivos: Archivo[]; vacio
                 <a href={`/archivos/${a.id}`} target="_blank" rel="noopener" className="btn">
                   <span aria-hidden="true">{icono}</span> {a.nombre.replace(/\.[^.]+$/, "")}
                 </a>
-                {PROGRAMAS_CNC.includes(a.tipo) && (
+                {esCodigoG(a) && (
                   <a
                     href={`/simulador-cnc.html?archivo=${a.id}&nombre=${encodeURIComponent(a.nombre.replace(/\.[^.]+$/, ""))}&volver=${encodeURIComponent(volver)}`}
                     className="btn btn-primario ml-2"

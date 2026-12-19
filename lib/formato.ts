@@ -37,4 +37,7 @@ export const slug = (t: string) =>
   t.replace(/[Ø¥°]/g, "o").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^-+|-+$/g, "");
 
 /** Imagen que sirve como foto de la pieza (los JPG de planos, «Plano IA - …», no cuentan como foto). */
+/** Lo marcado «(VIEJO)» va al final, para que lo primero que se vea sea el diseño vigente. */
+export const viejosAlFinal = <T extends { nombre: string }>(lista: T[]): T[] =>
+  [...lista].sort((a, b) => Number(/\(VIEJO\)/i.test(a.nombre)) - Number(/\(VIEJO\)/i.test(b.nombre)));
 export const esFoto = (a: { tipo: string; nombre: string }) => IMAGENES.includes(a.tipo) && !/^plano/i.test(a.nombre.trim());

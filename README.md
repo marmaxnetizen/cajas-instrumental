@@ -99,7 +99,8 @@ cada caja. Tipos: **Simple** (stock terminado), **Medidas** (juego de medidas, c
 - Como el stock es compartido, «se pueden armar» se calcula por caja y **no se suma**.
 
 ### Stock solo por RPC (transaccionales, registran el movimiento)
-`taller.ajustar_stock`, `armar_instrumental`, `armar_caja`, `desarmar_caja`, `entregar_pedido` (en `0007_taller.sql`).
+`taller.ajustar_stock`, `armar_instrumental`, `armar_caja`, `desarmar_caja`, `entregar_pedido` (en `0007_taller.sql`);
+`finalizar_pedido`, `entregar_parcial`, `cancelar_pedido` (en `0010_sets_y_entrega_parcial.sql`) y `revisar_stock_emergencia` (en `0011`).
 El stock nunca baja de 0 y el historial no se puede editar ni borrar. La regla de armado de caja está también en
 `planArmadoCaja` (vista previa): si cambia una, cambia la otra.
 

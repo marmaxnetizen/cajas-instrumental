@@ -23,8 +23,8 @@ app/taller/[codigo]      4 Vista del taller (se abre con el QR de la caja), mobi
 app/archivos/[id]        abre un archivo con link firmado de 10 min (?descargar para bajarlo)
 lib/calculos.ts      ★   lógica de negocio (stock completo, estados, cajas que alcanza, faltantes, armado, qué fabricar)
 lib/datos.ts             lecturas · lib/db.ts cliente service_role · lib/sesion.ts cookie firmada
-middleware.ts            todas las rutas piden sesión (salvo /pedir con clave, /api/cron y /api/claude con secreto)
-supabase/migrations/     0001–0006 app anterior (esquema public) · 0007 esquema taller · 0008 datos iniciales · 0009 pedidos por QR y órdenes · 0010 sets, entrega parcial e invitaciones · 0011 stock de emergencia y procesos · 0012 guía de producción (armado) · 0013 propuestas de datos · 0014 baja de medidas con historial
+middleware.ts            todas las rutas piden sesión (salvo /pedir con clave, /entrar (enlace para compartir), /api/cron y /api/claude con secreto)
+supabase/migrations/     0001–0006 app anterior (esquema public) · 0007 esquema taller · 0008 datos iniciales · 0009 pedidos por QR y órdenes · 0010 sets, entrega parcial e invitaciones · 0011 stock de emergencia y procesos · 0012 guía de producción (armado) · 0013 propuestas de datos · 0014 baja de medidas con historial · 0015 inicio y enlace para compartir
 scripts/                 hash-password, probar-sql (app anterior), probar-taller (app nueva)
 tests/calculos.test.ts   tests de los cálculos
 ```
@@ -32,7 +32,7 @@ tests/calculos.test.ts   tests de los cálculos
 ## 2. Supabase
 
 1. Crear el proyecto en <https://supabase.com>.
-2. **SQL Editor**: correr en orden las migraciones de `supabase/migrations/` (0001 a 0014). La 0008 carga el catálogo
+2. **SQL Editor**: correr en orden las migraciones de `supabase/migrations/` (0001 a 0015). La 0008 carga el catálogo
    inicial (todo con stock en 0, `cant_por_caja = 1` y marcado «A confirmar») y pasa los planos de la app anterior.
    Si Supabase avisa «tablas sin RLS», elegí **Run without RLS**: el script activa RLS en todas las tablas al final.
 3. **Integrations → Data API → Settings → Exposed schemas**: agregar `taller` y guardar.
@@ -99,7 +99,8 @@ cada caja. Tipos: **Simple** (stock terminado), **Medidas** (juego de medidas, c
 - Como el stock es compartido, «se pueden armar» se calcula por caja y **no se suma**.
 
 ### Stock solo por RPC (transaccionales, registran el movimiento)
-`taller.ajustar_stock`, `armar_instrumental`, `armar_caja`, `desarmar_caja`, `entregar_pedido` (en `0007_taller.sql`).
+`taller.ajustar_stock`, `armar_instrumental`, `armar_caja`, `desarmar_caja`, `entregar_pedido` (en `0007_taller.sql`);
+`finalizar_pedido`, `entregar_parcial`, `cancelar_pedido` (en `0010_sets_y_entrega_parcial.sql`) y `revisar_stock_emergencia` (en `0011`).
 El stock nunca baja de 0 y el historial no se puede editar ni borrar. La regla de armado de caja está también en
 `planArmadoCaja` (vista previa): si cambia una, cambia la otra.
 

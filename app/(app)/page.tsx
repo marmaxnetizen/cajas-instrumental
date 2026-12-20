@@ -1,107 +1,48 @@
 import Link from "next/link";
-import { archivosDe, cargarCatalogo, composicionDe } from "@/lib/datos";
-import { TIPO_LABEL } from "@/lib/calculos";
-import { esFoto } from "@/lib/formato";
-import FotoInstrumental from "@/components/FotoInstrumental";
-import { Etiqueta } from "@/components/Estado";
+import { cargarCatalogo } from "@/lib/datos";
+import BuscadorPiezas from "@/components/BuscadorPiezas";
 
-/** Inicio: guía de producción. Cada caja con su instrumental en fotos; al tocar uno se abre su guía (partes, planos, proceso y armado). */
-export default async function GuiaPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const busca = ((await searchParams).q ?? "").trim();
-  const t = normalizar(busca);
+export const dynamic = "force-dynamic";
+
+const BASE = "rounded-[10px] min-h-16 px-4 py-3 flex items-center justify-between gap-3 text-lg font-medium";
+
+/** Inicio «¿A qué entrás?»: buscador de piezas arriba y cinco botones grandes. */
+export default async function InicioPage() {
   const cat = await cargarCatalogo();
-  // Busca por nombre, código, alias o nombre/medida de sus partes (p. ej. «tornillo», «Ø50», «DM-06»).
-  const coincide = (inst: (typeof cat.instrumentales)[number]) =>
-    !t ||
-    [inst.nombre, inst.codigo, inst.alias, ...inst.componentes.flatMap((c) => [c.nombre, c.codigo_o_medida])]
-      .filter(Boolean)
-      .some((v) => normalizar(String(v)).includes(t));
-  const fotos = await archivosDe(
-    "instrumental",
-    cat.instrumentales.map((i) => i.id),
-  );
-  const fotoDe = (id: string) => fotos.find((a) => a.entidad_id === id && a.vigente && esFoto(a))?.id;
+  const piezas = cat.instrumentales.map((i) => ({
+    id: i.id,
+    codigo: i.codigo,
+    nombre: i.nombre,
+    alias: i.alias,
+    partes: i.componentes.map((c) => `${c.codigo_o_medida} ${c.nombre ?? ""}`).join(" "),
+  }));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 max-w-3xl">
       <div>
-        <p className="font-mono text-xs uppercase tracking-widest text-tenue">Guía de producción</p>
-        <h1 className="titulo text-4xl">Cajas e instrumental</h1>
-        <p className="text-sm text-tenue mt-1 max-w-3xl">
-          Tocá un instrumental para ver sus partes, planos, material, proceso de fabricación y cómo se arma.
-        </p>
+        <p className="font-mono text-xs uppercase tracking-widest text-tenue">Inicio</p>
+        <h1 className="titulo text-4xl">¿A qué entrás?</h1>
       </div>
 
-      <form role="search" className="flex gap-2">
-        <input name="q" defaultValue={busca} className="campo flex-1 min-w-0 text-lg" placeholder="Buscar pieza o parte: tornillo, Ø50, DM-06…" aria-label="Buscar instrumental o parte" />
-        <button className="btn btn-primario">Buscar</button>
-        {busca && (
-          <Link href="/" className="btn">
-            Limpiar
-          </Link>
-        )}
-      </form>
+      <BuscadorPiezas piezas={piezas} />
 
-      <nav aria-label="Cajas" className="flex flex-wrap gap-2">
-        {cat.cajas.map((caja) => (
-          <a key={caja.id} href={`#${caja.codigo}`} className="btn btn-primario">
-            {caja.nombre}
-          </a>
-        ))}
-      </nav>
-
-      {cat.cajas.map((caja) => {
-        const comp = composicionDe(cat, caja.id).filter(({ inst }) => coincide(inst));
-        if (t && comp.length === 0) return null;
-        return (
-          <section key={caja.id} id={caja.codigo} className="card p-4 space-y-4 scroll-mt-20">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p className="font-mono text-xs text-tenue">{caja.codigo}</p>
-                <h2 className="titulo text-3xl">{caja.nombre}</h2>
-              </div>
-              <span className="text-sm text-tenue">{comp.length} instrumentales</span>
-            </div>
-            {comp.length === 0 ? (
-              <p className="text-sm text-tenue">Esta caja todavía no tiene instrumental cargado.</p>
-            ) : (
-              <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
-                {comp.map(({ inst, cantPorCaja }) => {
-                  const partes = inst.componentes.filter((c) => c.clase === (inst.tipo === "medidas" ? "medida" : "pieza")).length;
-                  return (
-                    <li key={inst.id}>
-                      <Link
-                        href={`/guia/${inst.id}`}
-                        className="card p-2 h-full flex flex-col gap-2 hover:border-acento focus-visible:border-acento"
-                      >
-                        <FotoInstrumental codigo={inst.codigo} nombre={inst.nombre} archivoId={fotoDe(inst.id)} tam="w-full h-32 sm:h-40" />
-                        <span className="font-semibold leading-tight">{inst.nombre}</span>
-                        <span className="mt-auto flex flex-wrap gap-1 items-center">
-                          <Etiqueta>{inst.codigo}</Etiqueta>
-                          <span className="text-xs text-tenue">×{cantPorCaja}</span>
-                          {inst.tipo !== "simple" && (
-                            <span className="text-xs text-tenue">
-                              · {partes} {inst.tipo === "medidas" ? "medidas" : partes === 1 ? "parte" : "partes"}
-                            </span>
-                          )}
-                          {inst.tipo === "simple" && <span className="text-xs text-tenue">· {TIPO_LABEL.simple}</span>}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        );
-      })}
-      {t && cat.cajas.every((caja) => !composicionDe(cat, caja.id).some(({ inst }) => coincide(inst))) && (
-        <p className="card p-6 text-tenue">No encontré nada con «{busca}». Probá con otra palabra o con el código (DM-06, TRI-02…).</p>
-      )}
+      <div className="grid grid-cols-2 gap-3">
+        <Link href="/producir" className={`${BASE} col-span-2 bg-[#1D9E75] text-white`}>
+          Producir <span aria-hidden="true">→</span>
+        </Link>
+        <Link href="/guia" className={`${BASE} bg-[#E6F1FB] text-[#0C447C]`}>
+          Ver un plano <span aria-hidden="true">📐</span>
+        </Link>
+        <Link href="/cargar" className={`${BASE} bg-[#EEEDFE] text-[#3C3489]`}>
+          Cargar stock <span aria-hidden="true">➕</span>
+        </Link>
+        <Link href="/stock" className={`${BASE} bg-[#EEEDFE] text-[#3C3489]`}>
+          Ver stock <span aria-hidden="true">📦</span>
+        </Link>
+        <Link href="/produccion" className={`${BASE} bg-[#FAECE7] text-[#712B13]`}>
+          Pedidos <span aria-hidden="true">📋</span>
+        </Link>
+      </div>
     </div>
   );
-}
-
-function normalizar(s: string) {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }

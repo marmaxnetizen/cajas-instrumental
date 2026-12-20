@@ -6,6 +6,8 @@ import {
   piezasTerminadas,
   planFinalizarPedido,
   infoFaltante,
+  archivosQueFaltan,
+  esCodigoG,
   terminadasLinea,
   estadoEnCaja,
   filasComponentes,
@@ -285,5 +287,37 @@ describe("tiempos de procesos", () => {
   });
   it("sin tiempos cargados no inventa piezas por hora", () => {
     expect(tiemposProcesos([]).piezasPorHora).toBeNull();
+  });
+});
+
+describe("esCodigoG", () => {
+  it("un .txt de notas no es código G; un programa sí", () => {
+    expect(esCodigoG({ nombre: "Detalles - Tapón de impactor", tipo: "txt" })).toBe(false);
+    expect(esCodigoG({ nombre: "Programa CNC IA - Tapón - Torno OP1", tipo: "txt" })).toBe(true);
+    expect(esCodigoG({ nombre: "O1234", tipo: "nc" })).toBe(true);
+    expect(archivosQueFaltan([{ nombre: "Detalles", tipo: "txt" }], { seFabrica: true }).codigoG).toBe(true);
+  });
+});
+
+describe("archivosQueFaltan", () => {
+  const a = (nombre: string, tipo: string) => ({ nombre, tipo });
+  it("sin archivos falta todo si se fabrica en el taller", () => {
+    expect(archivosQueFaltan([], { seFabrica: true })).toEqual({ plano2d: true, modelo3d: true, codigoG: true });
+  });
+  it("una pieza comprada hecha no necesita código G", () => {
+    expect(archivosQueFaltan([], { seFabrica: false })).toEqual({ plano2d: true, modelo3d: true, codigoG: false });
+  });
+  it("PDF, DXF o DWG cuentan como plano 2D", () => {
+    for (const t of ["pdf", "dxf", "dwg"]) expect(archivosQueFaltan([a("x", t)], { seFabrica: true }).plano2d).toBe(false);
+  });
+  it("una imagen cuenta como plano solo si el nombre empieza con «Plano»", () => {
+    expect(archivosQueFaltan([a("Foto del tapón", "jpg")], { seFabrica: true }).plano2d).toBe(true);
+    expect(archivosQueFaltan([a("Plano IA - tapón", "jpg")], { seFabrica: true }).plano2d).toBe(false);
+  });
+  it("STL, STP y STEP cuentan como 3D", () => {
+    for (const t of ["stl", "stp", "step"]) expect(archivosQueFaltan([a("x", t)], { seFabrica: true }).modelo3d).toBe(false);
+  });
+  it("txt, nc, gcode, ngc, tap y cnc cuentan como código G", () => {
+    for (const t of ["txt", "nc", "gcode", "ngc", "tap", "cnc"]) expect(archivosQueFaltan([a("x", t)], { seFabrica: true }).codigoG).toBe(false);
   });
 });

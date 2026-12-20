@@ -3,12 +3,19 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
+import { leerConfig } from "./datos";
 import { COOKIE_SESION, leerSesion } from "./sesion";
 
 /** ¿La persona sigue habilitada? (desactivarla en Configuración le corta el acceso). Se consulta una vez por pedido. */
 const habilitada = cache(async (nombre: string): Promise<boolean> => {
   const { data } = await db().from("personas").select("activa").eq("nombre", nombre).maybeSingle();
   return !!data?.activa;
+});
+
+/** ¿El enlace para compartir con el que entró esta sesión sigue siendo el vigente? (al cambiar el enlace, los viejos dejan de andar). */
+export const enlaceVigente = cache(async (version: number): Promise<boolean> => {
+  const acceso = await leerConfig<{ version: number } | null>("acceso", null);
+  return !!acceso && acceso.version === version;
 });
 
 /**
@@ -18,6 +25,7 @@ const habilitada = cache(async (nombre: string): Promise<boolean> => {
 export async function quienSoy(): Promise<string> {
   const s = await leerSesion((await cookies()).get(COOKIE_SESION)?.value);
   if (!s) redirect("/ingresar");
+  if (s.acceso !== undefined && !(await enlaceVigente(s.acceso))) redirect("/ingresar?enlace_vencido=1");
   if (!s.nombre) redirect("/ingresar/nombre");
   if (!(await habilitada(s.nombre))) redirect("/ingresar?sin_acceso=1");
   return s.nombre;
@@ -27,5 +35,6 @@ export async function quienSoy(): Promise<string> {
 export async function sesionDelEquipo(): Promise<string | null> {
   const s = await leerSesion((await cookies()).get(COOKIE_SESION)?.value);
   if (!s?.nombre) return null;
+  if (s.acceso !== undefined && !(await enlaceVigente(s.acceso))) return null;
   return (await habilitada(s.nombre)) ? s.nombre : null;
 }

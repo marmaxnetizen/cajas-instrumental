@@ -6,6 +6,7 @@ export const DURACION_SEG = 60 * 60 * 24 * 30;
 
 export interface DatosSesion {
   nombre: string | null; // null = puso la contraseña pero todavía no eligió su nombre
+  acceso?: number; // versión del enlace para compartir con el que entró (no está si entró con contraseña o invitación)
 }
 
 function secreto(): Uint8Array {
@@ -15,7 +16,7 @@ function secreto(): Uint8Array {
 }
 
 export async function firmarSesion(datos: DatosSesion): Promise<string> {
-  return new SignJWT({ n: datos.nombre })
+  return new SignJWT({ n: datos.nombre, ...(datos.acceso !== undefined ? { a: datos.acceso } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${DURACION_SEG}s`)
@@ -26,7 +27,7 @@ export async function leerSesion(token: string | undefined): Promise<DatosSesion
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secreto(), { algorithms: ["HS256"] });
-    return { nombre: typeof payload.n === "string" && payload.n.trim() ? payload.n : null };
+    return { nombre: typeof payload.n === "string" && payload.n.trim() ? payload.n : null, ...(typeof payload.a === "number" ? { acceso: payload.a } : {}) };
   } catch {
     return null;
   }

@@ -6,15 +6,19 @@ import FormAccion from "@/components/FormAccion";
 import BotonAccion from "@/components/BotonAccion";
 import SubirLogo from "./SubirLogo";
 import Invitaciones from "./Invitaciones";
+import EnlaceAcceso from "./EnlaceAcceso";
+import { fechaHora } from "@/lib/formato";
+import type { ConfigAcceso } from "@/lib/acceso";
 import { activarPersona, agregarPersona, borrarPlantilla, guardarApariencia, guardarMotivos, guardarPlantilla, renombrarPersona } from "./acciones";
 
 export default async function ConfigPage() {
-  const [ap, cat, cfg, plantillas, personas] = await Promise.all([
+  const [ap, cat, cfg, plantillas, personas, acceso] = await Promise.all([
     leerApariencia(),
     cargarCatalogo(),
     leerConfig<{ motivos: string[] }>("calidad", { motivos: [] }),
     db().from("plantillas_calidad").select("*").order("nombre").then((r) => sinError(r) as PlantillaCalidad[]),
     listarPersonas(true),
+    leerConfig<ConfigAcceso | null>("acceso", null),
   ]);
 
   return (
@@ -72,6 +76,8 @@ export default async function ConfigPage() {
           <input name="nombre" className="campo" placeholder="Nombre" required aria-label="Nombre de la persona nueva" />
         </FormAccion>
       </section>
+
+      <EnlaceAcceso activo={!!acceso} desde={acceso?.creado_en ? fechaHora(acceso.creado_en) : null} />
 
       <Invitaciones />
 
